@@ -405,6 +405,47 @@ input,select,textarea,.tools input[type=search]{border-radius:12px}
 .tp-it select{width:auto}
 .tp-f[data-k="transfer"] .on{display:none}.tp-f:not([data-k="transfer"]) .ox{display:none}
 .lp-co.lp-plan{background:var(--card);box-shadow:var(--sh);color:var(--ink);border:1px solid var(--line)}.lp-plan h2{color:var(--ink)}.lp-plan p{color:var(--mut)}.lp-co.lp-plan:after{background:var(--coral);opacity:.14}
+.lp-cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}.lp-cta .btn{width:auto;padding:0 24px}
+.btn.ghostw{background:#ffffff14;border:1px solid #ffffff33;box-shadow:none;color:#fff}
+.demo{background:var(--card);color:var(--ink);border-radius:22px;padding:14px;box-shadow:0 30px 60px -30px #000a}
+.demo-top{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px}.demo-top .mut{margin-left:auto;font-weight:500}
+.dot-live{width:8px;height:8px;border-radius:50%;background:var(--coral);animation:dlive 1.6s infinite}
+@keyframes dlive{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--coral) 60%,transparent)}70%,100%{box-shadow:0 0 0 8px transparent}}
+.demo-map{display:block;width:100%;height:auto;margin:10px 0 8px}
+.demo-drv{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;font-size:14px;padding:8px 10px;background:var(--card2);border-radius:12px}
+.demo-drv .eta{margin-left:auto;font-weight:800;color:var(--coral);display:grid}
+.demo .a,.demo .b{grid-area:1/1}.demo .b{opacity:0}
+.demo-l{list-style:none;margin:8px 0 0;padding:0}
+.demo-l li{display:grid;grid-template-columns:12px 42px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px;padding:8px 2px;border-top:1px solid var(--line)}
+.demo-l li:first-child{border-top:0}
+.demo-l i{width:10px;height:10px;border-radius:50%;border:2px solid var(--line);box-sizing:border-box}
+.demo-l span{font-weight:800;font-variant-numeric:tabular-nums}
+.demo-l b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.demo-l .st{font-style:normal;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--card2);color:var(--mut);display:grid;text-align:center}
+.demo-l .st span{font-weight:700}
+.demo-l .st.ok,.demo-l .d2 i{background:color-mix(in srgb,var(--indigo) 12%,transparent);color:var(--indigo)}
+.demo-l .d2 i{background:var(--indigo);border-color:var(--indigo)}
+.demo-l .d1 .st{background:var(--coral);color:#fff;animation:dst 10s infinite}
+.demo-l .d1 i{background:var(--coral);border-color:var(--coral);animation:dli 10s infinite}
+.demo .a{animation:dfa 10s infinite}.demo .b{animation:dfb 10s infinite}
+@keyframes dfa{0%,79%{opacity:1}80%,100%{opacity:0}}
+@keyframes dfb{0%,79%{opacity:0}80%,100%{opacity:1}}
+@keyframes dst{0%,79%{background:var(--coral);color:#fff}80%,100%{background:color-mix(in srgb,var(--indigo) 12%,var(--card));color:var(--indigo)}}
+@keyframes dli{0%,79%{background:var(--coral);border-color:var(--coral)}80%,100%{background:var(--indigo);border-color:var(--indigo)}}
+@media(prefers-reduced-motion:reduce){.demo *{animation:none!important}}
+.lp-doors{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:0 0 48px;align-items:start}
+.lp-door{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:26px;box-shadow:var(--sh);scroll-margin-top:84px}
+.lp-door h2{font-size:clamp(22px,2.6vw,30px);line-height:1.1;margin:4px 0 8px;letter-spacing:-.01em}
+.lp-door>p{color:var(--mut);margin:0 0 16px;max-width:36em}
+.lp-k{color:var(--coral);font-weight:700;font-size:14px;margin:0!important}
+.lp-door .find{box-shadow:none;padding:0;background:none}
+.lp-door.biz{background:var(--night);color:#fff;border-color:transparent}
+.lp-door.biz h2{color:#fff}.lp-door.biz>p{color:#C8CCF0}.lp-door.biz .lp-k{color:var(--coral2)}
+.lp-b{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:16px 0;border-top:1px solid #ffffff1f}
+.lp-b h3{margin:0;font-size:17px;color:#fff}.lp-b p{margin:0;color:#C8CCF0;font-size:14.5px;line-height:1.45}
+.lp-b .btn{grid-row:1/3;grid-column:2;width:auto;padding:0 20px}
+.lp-free{font-size:13px;color:#9EA4D6!important;margin:6px 0 0!important}
+@media(max-width:860px){.lp-doors{grid-template-columns:1fr}.lp-door{padding:20px}.lp-b{grid-template-columns:1fr}.lp-b .btn{grid-row:auto;grid-column:1;justify-self:start;margin-top:8px}.lp-cta .btn{flex:1;padding:0 12px;white-space:nowrap}.demo-drv .eta{margin-left:0}}
 </style>
 </head>
 <body>
@@ -801,6 +842,7 @@ $("#main").addEventListener("click",async e=>{
   $("#lmsg").textContent=error?(/rate|seconds/i.test(error.message)?t3("Bir az gözləyin, sonra yenidən cəhd edin.","Please wait a bit and try again.","Подождите немного и попробуйте снова."):t3("Xəta: ","Error: ","Ошибка: ")+error.message):t3("Parolu yeniləmək üçün link "+em+" ünvanına göndərildi. Spam qovluğuna da baxın.","A password reset link was sent to "+em+". Check your spam folder too.","Ссылка для сброса пароля отправлена на "+em+". Проверьте и папку «Спам».");return}
  if(g("#goBook")||g("#goLogin")){S.mode="login";render();window.scrollTo(0,0);return}
  if(g("#goCo")){try{localStorage.setItem("arrivo_wantco","1")}catch(e){}S.mode="login";render();window.scrollTo(0,0);toast(t3("Əvvəlcə daxil olun və ya hesab yaradın, sonra şirkət qeydiyyatı açılacaq","Sign in or create an account first, then company sign-up opens","Сначала войдите или создайте аккаунт, затем откроется регистрация компании"));return}
+ if(b=g("[data-jump]")){document.getElementById(b.dataset.jump)?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});return}
  if(g("#goPlan")){try{localStorage.setItem("arrivo_wantplan","1")}catch(e){}S.mode="login";render();window.scrollTo(0,0);toast(t3("Daxil olun və ya hesab yaradın, sonra proqram qurmağa başlayın","Sign in or create an account, then start your first plan","Войдите или создайте аккаунт, затем создайте программу"));return}
  if(g("#goHome")){S.mode="home";render();window.scrollTo(0,0);return}
  if(g("#coX")){try{localStorage.removeItem("arrivo_co")}catch(e){}S.co=null;render();return}
@@ -1369,33 +1411,37 @@ function homeView(){
  const F=[
   ["plane",t3("Reysinizi izləyirik","We track your flight","Следим за рейсом"),t3("Reys gecikəndə sürücü yeni vaxta uyğun gəlir. Zəng etməyə ehtiyac yoxdur.","If your flight is late, the driver adjusts to the new time. No need to call.","Если рейс задержится, водитель приедет к новому времени. Звонить не нужно.")],
   ["pin",t3("Sürücü xəritədə","Driver on the map","Водитель на карте"),t3("Ad, maşın, nömrə və canlı yer bir linkdə.","Name, car, plate and live location in one link.","Имя, машина, номер и местоположение — в одной ссылке.")],
-  ["sign",t3("Adınızla qarşılama","Met with your name","Встреча с табличкой"),t3("Sürücü gəliş zalında adınız yazılmış lövhə ilə gözləyir.","Your driver waits in arrivals with a sign showing your name.","Водитель ждёт в зале прилёта с табличкой с вашим именем.")],
+  ["sign",t3("Bir link, hamı üçün","One link for everyone","Одна ссылка для всех"),t3("Qonaq, bələdçi, otel və transfer şirkəti eyni planı görür. Qeydiyyat lazım deyil.","Guest, guide, hotel and transfer company see the same plan. No sign-up needed.","Гость, гид, отель и трансферная компания видят один план. Регистрация не нужна.")],
   ["price",t3("Qiymət əvvəlcədən","Price before you book","Цена заранее"),t3("Şirkətlərin təkliflərini görüb seçirsiniz. Taksometr yoxdur.","See companies' offers and choose. No meter running.","Видите предложения компаний и выбираете. Без счётчика.")],
   ["star",t3("Yerli, reytinqli şirkətlər","Rated local companies","Местные компании с рейтингом"),t3("Hər transferdən sonra müştərilər 1–5 ulduzla qiymət verir.","After every ride, travellers rate the company from 1 to 5 stars.","После каждой поездки клиенты ставят оценку от 1 до 5.")],
   ["globe",t3("Öz dilinizdə","In your language","На вашем языке"),t3("Sayt, məktublar və izləmə səhifəsi: Azərbaycan, İngilis, Rus.","Website, emails and tracking page in English, Russian and Azerbaijani.","Сайт, письма и отслеживание на русском, английском и азербайджанском.")]];
  const S3=[[t3("Sifariş verin","Book","Закажите"),t3("Reys, vaxt və otel. Bir dəqiqəlik iş.","Flight, time and hotel. Takes a minute.","Рейс, время и отель. Одна минута.")],
   [t3("Təklifi seçin","Choose an offer","Выберите предложение"),t3("Şirkətlər qiymət göndərir, siz müqayisə edib seçirsiniz.","Companies send prices; you compare and choose.","Компании присылают цены, вы сравниваете и выбираете.")],
   [t3("Sürücü sizi gözləyir","Your driver is waiting","Водитель ждёт вас"),t3("Linkdə onu izləyin. Çıxışda adınızla qarşılayır.","Follow them in the link. They meet you at the exit with your name.","Следите по ссылке. На выходе встретят с табличкой.")]];
+ const rm=matchMedia("(prefers-reduced-motion: reduce)").matches;
  return `${langBar(tlang())}<div class="lp">
  <section class="lp-hero"><div>
-  <h1>${t3("Bakıya enirsiniz? Sürücünüz hazırdır.","Landing in Baku? Your driver is ready.","Прилетаете в Баку? Водитель уже готов.")}</h1>
-  <p class="lp-lead">${t3("Yerli transfer şirkətlərindən qiymət alın və birini seçin. Reysinizi izləyirik: gecikmədə də sürücü vaxtında olur və sizi adınızla qarşılayır.","Get prices from local transfer companies and pick one. We track your flight, so your driver is on time even if you're late and meets you with your name on a sign.","Получите цены от местных компаний и выберите одну. Мы следим за рейсом: водитель приедет вовремя даже при задержке и встретит с табличкой.")}</p>
-  <ul class="lp-pts"><li>${t3("Reys izləmə","Flight tracking","Отслеживание рейса")}</li><li>${t3("Sürücü xəritədə","Driver on the map","Водитель на карте")}</li><li>${t3("Adınızla qarşılama","Name-sign meeting","Встреча с табличкой")}</li></ul></div>
-  <form class="find" id="fFind"><h2>${t3("Transfer tapın","Find a transfer","Найти трансфер")}</h2>
+  <h1>${t3("Səfərin hər addımı bir ekranda","Every step of the trip on one screen","Каждый шаг поездки на одном экране")}</h1>
+  <p class="lp-lead">${t3("Hava limanından otelə, turdan geri dönüşə qədər. Səyahətçi sürücüsünü xəritədə görür, agentlik, otel və bələdçi isə eyni planı canlı izləyir.","From the airport to the hotel, the tours and the way home. Travellers see their driver on the map; agencies, hotels and guides follow the same plan live.","От аэропорта до отеля, туров и обратной дороги. Путешественник видит водителя на карте, а агентство, отель и гид следят за одним планом вживую.")}</p>
+  <div class="lp-cta"><button type="button" class="btn big" data-jump="lpTravel">${t3("Transfer tap","Find a transfer","Найти трансфер")}</button><button type="button" class="btn big ghostw" data-jump="lpBiz">${t3("Bizneslər üçün","For businesses","Для бизнеса")}</button></div></div>
+  <div class="demo" role="img" aria-label="${t3("Səyahət proqramının nümunəsi","Example of a trip plan","Пример программы поездки")}"><div class="demo-top"><span class="dot-live"></span>${t3("Canlı nümunə","Live example","Живой пример")}<span class="mut">${t3("Müller ailəsi · 4 nəfər","Müller family · 4 people","Семья Мюллер · 4 чел.")}</span></div><svg class="demo-map" viewBox="0 0 320 160" aria-hidden="true"><rect width="320" height="160" rx="14" fill="#262C5A"/><path d="M0 150 C60 130 120 150 190 128 S280 120 320 96 V160 H0z" fill="#1D2250"/><path d="M10 40 H310 M10 80 H300 M40 10 V140 M120 10 V130 M200 10 V125 M260 20 V110" stroke="#ffffff0d" stroke-width="6"/><path d="M62 112 C52 126 44 136 30 146" stroke="#9EA4D6" stroke-width="2" stroke-dasharray="4 5" fill="none"/><path id="dRoute" d="M270 48 C222 36 196 88 150 94 S88 112 62 112" stroke="#FF7A59" stroke-width="3.5" fill="none" stroke-linecap="round"/><g transform="translate(270 48)"><circle r="13" fill="#3D4AA8"/><path d="M-6 3l5 1 3 5 2-1-2-5 5-1c1-.3 1-1.7 0-2l-5-1 2-5-2-1-3 5-5 1" fill="#fff" transform="rotate(-20)"/></g><text x="270" y="76" fill="#C8CCF0" font-size="11" text-anchor="middle" font-family="system-ui">GYD</text><g transform="translate(62 112)"><circle r="9" fill="#fff"/><circle r="4" fill="#1B1F3B"/></g><text x="62" y="96" fill="#fff" font-size="11" font-weight="700" text-anchor="middle" font-family="system-ui">Hilton</text><text x="40" y="150" fill="#9EA4D6" font-size="10" font-family="system-ui">${t3("Qobustan","Gobustan","Гобустан")}</text><g class="demo-car"><circle r="9" fill="#FF7A59" stroke="#fff" stroke-width="3"/>${rm?"":`<animateMotion dur="10s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;0.8;1" calcMode="linear"><mpath href="#dRoute"/></animateMotion>`}</g></svg><div class="demo-drv"><b>Rəşad</b>· Mercedes Vito <span class="plate">10-AB-123</span><span class="eta"><span class="a">~14 ${t3("dəq","min","мин")}</span><span class="b">${t3("Çatdı","Arrived","На месте")}</span></span></div><ol class="demo-l"><li class="d1"><i></i><span>14:30</span><b>${t3("Hava limanından qarşılama","Airport pickup","Встреча в аэропорту")}</b><em class="st"><span class="a">${t3("İndi gedir","In progress","Сейчас идёт")}</span><span class="b">${t3("Tamamlandı","Done","Завершено")}</span></em></li><li class="d2"><i></i><span>15:30</span><b>Hilton Baku</b><em class="st ok">${t3("Təsdiqlənib","Confirmed","Подтверждено")}</em></li><li><i></i><span>10:00</span><b>${t3("Qobustan turu","Gobustan tour","Тур в Гобустан")}</b><em class="st">${t3("Sabah","Tomorrow","Завтра")}</em></li><li><i></i><span>19:00</span><b>${t3("Gala axşamı","Gala dinner","Гала-ужин")}</b><em class="st">${t3("Cümə","Friday","Пятница")}</em></li></ol></div></section>
+ <section class="lp-doors">
+  <div class="lp-door" id="lpTravel"><p class="lp-k">${t3("Səyahətçilər üçün","For travellers","Для путешественников")}</p><h2>${t3("Bakıya enirsiniz? Sürücünüz hazırdır.","Landing in Baku? Your driver is ready.","Прилетаете в Баку? Водитель уже готов.")}</h2>
+   <p>${t3("Yerli şirkətlərdən qiymət alın, birini seçin. Reysinizi izləyirik, sürücü sizi adınızla qarşılayır.","Get prices from local companies and pick one. We track your flight and your driver meets you with your name.","Получите цены от местных компаний и выберите. Мы следим за рейсом, водитель встретит вас с табличкой.")}</p>
+  <form class="find" id="fFind">
    <div class="seg"><label><input type="radio" name="type" value="arr" checked>${t3("Hava limanından","From airport","Из аэропорта")}</label><label><input type="radio" name="type" value="dep">${t3("Hava limanına","To airport","В аэропорт")}</label></div>
    <label>${t3("Otel və ya ünvan","Hotel or address","Отель или адрес")}<input name="address" required maxlength="120" placeholder="Hilton Baku"></label>
    <div class="row"><label>${t3("Tarix","Date","Дата")}<input type="date" name="date" min="${todayStr()}" value="${todayStr()}" required></label><label>${t3("Vaxt","Time","Время")}<input type="time" name="sched" required></label><label>${t3("Nəfər","People","Чел.")}<input type="number" name="pax" min="1" max="60" value="2"></label></div>
    <button class="btn">${t3("Qiymətləri gör","See prices","Смотреть цены")}</button>
-   <button type="button" class="linkb" id="goLogin" style="justify-self:center">${t3("Hesabınız var? Daxil olun","Have an account? Sign in","Есть аккаунт? Войти")}</button></form></section>
- <section class="lp-steps">${S3.map((x,i)=>`<div><b>${i+1}</b><h3>${x[0]}</h3><p>${x[1]}</p></div>`).join("")}</section>
+   <button type="button" class="linkb" id="goLogin" style="justify-self:center">${t3("Hesabınız var? Daxil olun","Have an account? Sign in","Есть аккаунт? Войти")}</button></form></div>
+  <div class="lp-door biz" id="lpBiz"><p class="lp-k">${t3("Bizneslər üçün","For businesses","Для бизнеса")}</p><h2>${t3("Qonaqlarınız sizin ekranınızda","Your guests on your screen","Ваши гости на вашем экране")}</h2>
+   <p>${t3("Kim harada, kim aparır, hansı otelə gedir: zəng və WhatsApp qrupları olmadan.","Who is where, who drives them, which hotel they go to — without calls and WhatsApp groups.","Кто где, кто везёт, в какой отель — без звонков и WhatsApp-групп.")}</p>
+   <div class="lp-b"><h3>${t3("Agentlik, otel, bələdçi, tədbir","Agency, hotel, guide, event","Агентство, отель, гид, мероприятие")}</h3><p>${t3("Qonağın bütün səfərini bir proqramda qurun, bir linklə hamıya göstərin.","Build the guest's whole trip in one plan and share it with one link.","Соберите всю поездку гостя в одной программе и поделитесь одной ссылкой.")}</p><button class="btn" id="goPlan">${t3("Proqram qur","Build a plan","Создать программу")}</button></div>
+   <div class="lp-b"><h3>${t3("Transfer şirkəti","Transfer company","Трансферная компания")}</h3><p>${t3("Dispetçer paneli, sürücü tətbiqi, canlı xəritə, reys izləmə və Arrivo-dan gələn sifarişlər.","Dispatch panel, driver app, live map, flight tracking and orders from Arrivo.","Панель диспетчера, приложение водителя, живая карта, отслеживание рейсов и заказы из Arrivo.")}</p><button class="btn" id="goCo">${t3("Şirkətimi qoş","Join as a company","Подключить компанию")}</button></div>
+   <p class="lp-free">${t3("Qoşulmaq pulsuzdur.","Joining is free.","Подключение бесплатно.")}</p></div>
+ </section>
  <h2 class="lp-h">${t3("Niyə Arrivo","Why Arrivo","Почему Arrivo")}</h2>
  <section class="lp-feat">${F.map(x=>`<div>${ic(x[0])}<h3>${x[1]}</h3><p>${x[2]}</p></div>`).join("")}</section>
- <section class="lp-co lp-plan"><div><h2>${t3("Agentlik, otel, bələdçi və ya tədbir təşkilatçısısınız?","Agency, hotel, guide or event organiser?","Агентство, отель, гид или организатор?")}</h2>
-  <p>${t3("Qonağın bütün səfərini bir proqramda qurun: hava limanı, otel, turlar, tədbir və geri dönüş. Bir link göndərin, qonaq da, komandanız da sürücünü və hər addımı canlı görsün.","Build the guest's whole trip in one plan: airport, hotel, tours, events and the way back. Share one link so the guest and your team see the driver and every step live.","Соберите всю поездку гостя в одной программе: аэропорт, отель, туры, мероприятия и обратный путь. Одна ссылка — и гость, и команда видят водителя и каждый шаг вживую.")}</p></div>
-  <button class="btn big" id="goPlan">${t3("Proqram qur","Build a trip plan","Создать программу")}</button></section>
- <section class="lp-co"><div><h2>${t3("Transfer şirkətiniz var?","Run a transfer company?","У вас трансферная компания?")}</h2>
-  <p>${t3("Transfer paneli, sürücü tətbiqi, canlı xəritə, reys izləmə, Instagram üçün öz sifariş linkiniz və aylıq hesabat. Qoşulmaq pulsuzdur.","Dispatch panel, driver app, live map, flight tracking, your own booking link for Instagram and monthly reports. Joining is free.","Панель диспетчера, приложение водителя, карта, отслеживание рейсов, своя ссылка для Instagram и отчёты. Подключение бесплатно.")}</p></div>
-  <button class="btn big" id="goCo">${t3("Şirkətimi qoş","Join as a company","Подключить компанию")}</button></section>
  <p class="legal-links"><a href="#qaydalar">${t3("İstifadə qaydaları","Terms of use","Условия использования")}</a> · <a href="#mexfilik">${t3("Məxfilik siyasəti","Privacy policy","Политика конфиденциальности")}</a> · arrivo.az@gmail.com</p></div>`}
 /* ===== Arri: köməkçi maskot, mini chat və Kömək bölməsi ===== */
 const ARRI=`<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#1B1F3B"/><path d="M19 20h26a5 5 0 0 1 5 5v13a5 5 0 0 1-5 5H31l-8 7v-7h-4a5 5 0 0 1-5-5V25a5 5 0 0 1 5-5z" fill="#FF7A59"/><circle cx="25" cy="31.5" r="2.4" fill="#fff"/><circle cx="32" cy="31.5" r="2.4" fill="#fff"/><circle cx="39" cy="31.5" r="2.4" fill="#fff"/></svg>`;
