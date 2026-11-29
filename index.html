@@ -446,6 +446,11 @@ input,select,textarea,.tools input[type=search]{border-radius:12px}
 .lp-b .btn{grid-row:1/3;grid-column:2;width:auto;padding:0 20px}
 .lp-free{font-size:13px;color:#9EA4D6!important;margin:6px 0 0!important}
 @media(max-width:860px){.lp-doors{grid-template-columns:1fr}.lp-door{padding:20px}.lp-b{grid-template-columns:1fr}.lp-b .btn{grid-row:auto;grid-column:1;justify-self:start;margin-top:8px}.lp-cta .btn{flex:1;padding:0 12px;white-space:nowrap}.demo-drv .eta{margin-left:0}}
+.lp-demo{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding-top:16px;border-top:1px solid #ffffff1f}
+.lp-demo .btn{width:auto;padding:0 20px}.lp-demo span{font-size:13.5px;color:#9EA4D6}
+.demobar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:var(--night);color:#E6E8FA;border-radius:18px;padding:14px 16px;margin:0 0 14px;font-size:14.5px}
+.demobar b{color:var(--coral2)}.demobar>div:first-child{flex:1 1 320px}
+.demobar .btn{width:auto;padding:0 16px;min-height:40px}.demobar .btn.sec{background:#ffffff14;color:#fff;border:1px solid #ffffff33;box-shadow:none}
 </style>
 </head>
 <body>
@@ -594,9 +599,9 @@ function render(){
  if(S.mode==="register"){m.innerHTML=registerView();return}
  if(S.mode==="pending"||S.mode==="blocked"){m.innerHTML=waitView();return}
  const hadQ=document.activeElement&&document.activeElement.id==="q",qPos=hadQ?document.activeElement.selectionStart:0;
- const banner=S.mode==="local"?`<p class="note"><b>Sınaq rejimi:</b> Supabase ayarları doldurulmayıb, dəyişikliklər yalnız bu səhifədə qalır və yeniləyəndə silinir.</p>`:S.stale?`<p class="note">Məlumat köhnə ola bilər, bağlantı bərpa olunur…</p>`:"";
+ const banner=S.demo?demoBar():S.mode==="local"?`<p class="note"><b>Sınaq rejimi:</b> Supabase ayarları doldurulmayıb, dəyişikliklər yalnız bu səhifədə qalır və yeniləyəndə silinir.</p>`:S.stale?`<p class="note">Məlumat köhnə ola bilər, bağlantı bərpa olunur…</p>`:"";
  const keep=[...m.querySelectorAll("form#fReq,form#fCo,form#fTrip,form#fItem,form.offer")].map(f=>({k:f.id?"#"+f.id:`form.offer[data-req="${f.dataset.req}"]`,v:[...f.elements].filter(x=>x.name).map(x=>[x.name,x.value]),open:f.closest("details")?.open}));
- m.innerHTML=banner+(["coord","market","orders","trips","driver"].includes(S.role)?installBar()+notifBar():"")+({coord,driver,fleet,cust,admin,orders,market,report,trips}[S.role]||coord)();
+ m.innerHTML=banner+(!S.demo&&["coord","market","orders","trips","driver"].includes(S.role)?installBar()+notifBar():"")+({coord,driver,fleet,cust,admin,orders,market,report,trips}[S.role]||coord)();
  keep.forEach(s=>{const f=m.querySelector(s.k);if(!f)return;s.v.forEach(([n,v])=>{if(f.elements[n])f.elements[n].value=v});const d=f.closest("details");if(d&&s.open!=null)d.open=s.open});
  const mk=S.market?S.market.filter(x=>x.state==="open"&&(!x.my_offer||x.my_offer.status==="withdrawn")).length:0;$("#mktN").textContent=mk||"";
  if(hadQ){const q=$("#q");if(q){q.focus();q.setSelectionRange(qPos,qPos)}}
@@ -813,7 +818,7 @@ $("#date").addEventListener("change",e=>{if(e.target.value){S.date=e.target.valu
 $("#prev").onclick=()=>{S.date=shiftDate(S.date,-1);render()};
 $("#next").onclick=()=>{S.date=shiftDate(S.date,1);render()};
 $("#ov").onclick=closeDrawer;
-$("#logout").onclick=async()=>{if(sb)await sb.auth.signOut();location.reload()};
+$("#logout").onclick=async()=>{if(S.demo){location.replace(location.pathname+location.search);return}if(sb)await sb.auth.signOut();location.reload()};
 $("#signX").onclick=()=>$("#sign").classList.remove("on");
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){$("#sign").classList.remove("on");closeDrawer()}});
 $("#main").addEventListener("input",e=>{if(e.target.id==="q"){S.q=e.target.value;const pos=e.target.selectionStart;render();const q=$("#q");if(q){q.focus();q.setSelectionRange(pos,pos)}}});
@@ -842,6 +847,9 @@ $("#main").addEventListener("click",async e=>{
   $("#lmsg").textContent=error?(/rate|seconds/i.test(error.message)?t3("Bir az gözləyin, sonra yenidən cəhd edin.","Please wait a bit and try again.","Подождите немного и попробуйте снова."):t3("Xəta: ","Error: ","Ошибка: ")+error.message):t3("Parolu yeniləmək üçün link "+em+" ünvanına göndərildi. Spam qovluğuna da baxın.","A password reset link was sent to "+em+". Check your spam folder too.","Ссылка для сброса пароля отправлена на "+em+". Проверьте и папку «Спам».");return}
  if(g("#goBook")||g("#goLogin")){S.mode="login";render();window.scrollTo(0,0);return}
  if(g("#goCo")){try{localStorage.setItem("arrivo_wantco","1")}catch(e){}S.mode="login";render();window.scrollTo(0,0);toast(t3("Əvvəlcə daxil olun və ya hesab yaradın, sonra şirkət qeydiyyatı açılacaq","Sign in or create an account first, then company sign-up opens","Сначала войдите или создайте аккаунт, затем откроется регистрация компании"));return}
+ if(g("[data-democo]")){try{localStorage.setItem("arrivo_wantco","1");sessionStorage.setItem("arrivo_openlogin","1")}catch(e){}location.replace(location.pathname+location.search);return}
+ if(g("[data-demo]")){location.hash="demo";return}
+ if(g("#demoTrip")){window.open(location.pathname+"#p=demo","_blank","noopener");return}
  if(b=g("#resendC")){const em=($("#fLogin")?.email?.value||"").trim().toLowerCase();if(!em)return;b.disabled=true;const {error}=await sb.auth.resend({type:"signup",email:em,options:{emailRedirectTo:location.origin+location.pathname}});b.disabled=false;toast(error?(/rate|seconds/i.test(error.message)?t3("Bir az gözləyin, sonra yenidən cəhd edin","Please wait a bit and try again","Подождите немного и попробуйте снова"):t3("Xəta: ","Error: ","Ошибка: ")+error.message):t3("Məktub yenidən göndərildi","Email sent again","Письмо отправлено ещё раз"));return}
  if(b=g("[data-jump]")){document.getElementById(b.dataset.jump)?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});return}
  if(g("#goPlan")){try{localStorage.setItem("arrivo_wantplan","1")}catch(e){}S.mode="login";render();window.scrollTo(0,0);toast(t3("Daxil olun və ya hesab yaradın, sonra proqram qurmağa başlayın","Sign in or create an account, then start your first plan","Войдите или создайте аккаунт, затем создайте программу"));return}
@@ -1024,14 +1032,48 @@ async function tripPage(code){
  document.body.classList.add("track","customer");let iv=null;
  $("#main").innerHTML=`<div id="tlang"></div><div id="tbody"><p class="note">…</p></div><p class="legal-links"><a href="#mexfilik" id="tpriv"></a></p>`;
  const go=trackGo=async()=>{const lg=tlang();document.documentElement.lang=lg;$("#tlang").innerHTML=langBar(lg);$("#tpriv").textContent=TL[lg].priv;
-  if(!sb){$("#tbody").innerHTML=`<div class="empty">${TL[lg].nos}</div>`;return}
-  const {data,error}=await sb.rpc("trip_public",{p_code:code});
+  if(!sb&&code!=="demo"){$("#tbody").innerHTML=`<div class="empty">${TL[lg].nos}</div>`;return}
+  const {data,error}=code==="demo"?{data:demoTrip()}:await sb.rpc("trip_public",{p_code:code});
   if(error||!data){$("#tbody").innerHTML=`<div class="empty">${t3("Proqram tapılmadı. Linki yoxlayın.","Plan not found. Please check the link.","Программа не найдена. Проверьте ссылку.")}</div>`;if(iv){clearInterval(iv);iv=null}return}
   document.title=data.title+" · Arrivo";
   $("#tbody").innerHTML=`<section class="hero"><p class="hi">${esc(data.org||t3("Səyahət proqramı","Trip plan","Программа поездки"))}</p><h1>${esc(data.title)}</h1>
    <p class="lead">${[data.guest_name&&t3("Qonaq: ","Guest: ","Гость: ")+esc(data.guest_name),+data.pax>1&&(+data.pax)+" "+t3("nəfər","people","чел."),tSum(data.items)].filter(Boolean).join(" · ")}</p>${data.note?`<p class="lead" style="margin-top:6px">${esc(data.note)}</p>`:""}</section>
    <div class="tp-board">${tBoard(data.items,false)}</div><p class="note" style="text-align:center;margin-top:14px">${t3("Səhifə avtomatik yenilənir.","This page updates automatically.","Страница обновляется автоматически.")}</p>`};
  await go();iv=setInterval(go,20000);
+}
+
+
+/* ===== Demo rejimi (#demo): nümunə məlumat, yalnız brauzerdə ===== */
+const demoBar=()=>`<div class="demobar"><div><b>Demo rejimi.</b> Bunlar nümunə məlumatlardır: transfer əlavə edin, sürücü təyin edin, «Sürücü» bölməsində düymələri basın. Dəyişikliklər yalnız sizdə qalır.</div><div class="rq-acts" style="margin:0"><button class="btn sec" id="demoTrip" type="button">Səyahət proqramı nümunəsi</button><button class="btn" type="button" data-democo>Şirkətimi qoş</button></div></div>`;
+function demoTrip(){const d=n=>shiftDate(todayStr(),n),n=nowMin();
+ return {title:"Müller ailəsi, Bakı səfəri",guest_name:"Hans",pax:4,org:"Kaspi Travel (nümunə)",note:"Bələdçi: Aysel. Görüş yeri hər gün otelin lobbisi.",items:[
+  {id:"1",kind:"transfer",day:d(0),time:hm(n+35),status:"live",t_type:"arr",place:"Hilton Baku",flight:"LH 1234",pax:4,est:hm(n+50),flight_status:"gecikir",company:"Demo Transfer",driver:"Rəşad",car:"Mercedes V-Class",plate:"10-AB-123",transfer_status:"enroute"},
+  {id:"2",kind:"hotel",day:d(0),time:"16:00",title:"Hilton Baku",place:"Azadlıq pr. 1",details:"2 otaq, səhər yeməyi daxil",status:"confirmed"},
+  {id:"3",kind:"tour",day:d(1),time:"10:00",title:"Qobustan və palçıq vulkanları",place:"Görüş: otelin lobbisi",contact:"Bələdçi Aysel",status:"confirmed"},
+  {id:"4",kind:"tour",day:d(2),time:"09:30",title:"Şəki turu",details:"Xan sarayı, Karvansaray",status:"planned"},
+  {id:"5",kind:"event",day:d(3),time:"19:00",title:"Gala axşamı",place:"Baku Convention Center",status:"planned"},
+  {id:"6",kind:"transfer",day:d(4),time:"09:00",status:"confirmed",t_type:"dep",place:"Hilton Baku",flight:"LH 1235",pax:4,company:"Demo Transfer",driver:"Elvin",car:"Toyota Camry",plate:"90-BB-456",transfer_status:"new"}]}}
+function startDemo(){
+ const n=nowMin(),T=todayStr(),now=new Date().toISOString();
+ S.demo=true;S.mode="local";S.role="coord";S.date=T;
+ S.vehicles=[{id:"v1",model:"Mercedes V-Class",plate:"10-AB-123",seats:7,color:"qara"},{id:"v2",model:"Toyota Camry",plate:"90-BB-456",seats:4,color:"ağ"},{id:"v3",model:"Hyundai H1",plate:"77-CC-789",seats:8,color:"gümüşü"}];
+ S.drivers=[{id:"d1",name:"Rəşad Məmmədov",phone:"+994 50 000 00 01",vehicleId:"v1"},{id:"d2",name:"Elvin Quliyev",phone:"+994 50 000 00 02",vehicleId:"v2"},{id:"d3",name:"Kamran Əliyev",phone:"+994 50 000 00 03",vehicleId:"v3"}];
+ const tr=(o)=>({id:uid(),code:uid(),date:T,bags:o.pax||1,phone:"+49 151 0000000",city:"",note:"",est:"",history:[],driverId:"",vehicleId:"",status:"new",...o});
+ S.transfers=[
+  tr({type:"arr",name:"Hans Müller",pax:4,flight:"LH 1234",city:"Frankfurt",sched:hm(n+35),est:hm(n+50),address:"Hilton Baku",driverId:"d1",vehicleId:"v1",status:"enroute",lat:40.43,lng:49.93,locAt:now,note:"Uşaq oturacağı"}),
+  tr({type:"arr",name:"Aylin Kaya",pax:2,flight:"TK 334",city:"İstanbul",sched:hm(n-25),address:"Four Seasons Baku",driverId:"d2",vehicleId:"v2",status:"pickedup",lat:40.45,lng:50.0,locAt:now,phone:"+90 532 000 0000"}),
+  tr({type:"dep",name:"Sarah Johnson",pax:1,flight:"J2 8",city:"London",sched:hm(n+300),address:"JW Marriott Absheron",driverId:"d3",vehicleId:"v3",phone:"+44 7700 900000"}),
+  tr({type:"arr",name:"Dmitri Volkov",pax:3,flight:"J2 9",city:"Moskva",sched:hm(n+170),address:"Fairmont Baku",phone:"+7 900 000 0000"}),
+  tr({type:"dep",name:"Ahmed Al-Mansouri",pax:3,flight:"EK 2422",city:"Dubai",sched:hm(n+420),address:"Fairmont Baku",driverId:"d2",vehicleId:"v2",phone:"+971 50 000 0000"}),
+  tr({type:"arr",name:"Li Wei",pax:2,flight:"CZ 6017",city:"Ürümçi",sched:hm(n-240),address:"Hilton Baku",driverId:"d1",vehicleId:"v1",status:"done"})];
+ S.ratings=[{stars:5,comment:"Sürücü vaxtında idi, çox nəzakətli.",driver_id:"d1",created_at:T},{stars:5,comment:"Reys gecikdi, amma sürücü gözlədi.",driver_id:"d2",created_at:T},{stars:4,comment:"Maşın təmiz idi.",driver_id:"d3",created_at:T}];
+ $("#logout").hidden=false;$("#logout").textContent="Demodan çıx";
+ render();window.scrollTo(0,0);
+ const CITY=[40.377,49.853];
+ setInterval(()=>{let moved=false;for(const t of S.transfers){if(t.lat==null||!["enroute","pickedup"].includes(t.status))continue;
+   const to=t.status==="enroute"?(t.type==="arr"?GYD:CITY):(t.type==="arr"?CITY:GYD);
+   const k=hav([t.lat,t.lng],to)<0.6?0:.06;t.lat+=(to[0]-t.lat)*k;t.lng+=(to[1]-t.lng)*k;t.locAt=new Date().toISOString();moved=true}
+  if(moved&&S.role==="coord"&&!sel)updateLive()},3000);
 }
 
 /* ===== Başlanğıc ===== */
@@ -1297,7 +1339,7 @@ const apIcon=()=>L.divIcon({className:"appin",html:"<span>✈</span>",iconSize:[
 let lmap=null,lfit="";const lmk=new Map();
 function updateLive(){
  const sec=$("#live");if(!sec)return;
- const on=!!window.L&&S.mode==="db"&&S.role==="coord"&&S.date===todayStr()&&!(me&&me.role==="driver");
+ const on=!!window.L&&(S.mode==="db"||S.demo)&&S.role==="coord"&&S.date===todayStr()&&!(me&&me.role==="driver");
  const list=on?S.transfers.filter(t=>t.date===todayStr()&&["enroute","arrived","pickedup"].includes(t.status)&&t.lat!=null&&t.locAt&&Date.now()-Date.parse(t.locAt)<15*60e3):[];
  sec.hidden=!list.length;if(!list.length)return;
  if(!lmap){lmap=L.map("lmap",{scrollWheelZoom:false}).setView(GYD,11);tiles().addTo(lmap);L.marker(GYD,{icon:apIcon()}).addTo(lmap).bindTooltip("Heydər Əliyev hava limanı")}
@@ -1358,14 +1400,16 @@ async function boot(){
  if(lg){document.body.classList.add("gate");$("#main").innerHTML=legalView(lg[1]);window.scrollTo(0,0);return}
  const m=location.hash.match(/^#t=([A-Za-z0-9]+)/);
  if(m)return trackPage(m[1]);
- const pm=location.hash.match(/^#p=([A-Za-z0-9]{10,20})/);
+ if(location.hash==="#demo")return startDemo();
+ const pm=location.hash.match(/^#p=(demo|[A-Za-z0-9]{10,20})$/);
  if(pm)return tripPage(pm[1]);
  const sm=location.hash.match(/^#s=([A-Za-z0-9-]{3,40})/);
  if(sm){try{localStorage.setItem("arrivo_co",sm[1].toLowerCase())}catch(e){}history.replaceState(null,"",location.pathname+location.search)}
  if(!sb){S.mode="local";render();return}
  await loadCo();
  const {data:{session}}=await sb.auth.getSession();
- if(!session){S.mode=authErr||S.co?"login":"home";if(authErr)history.replaceState(null,"",location.pathname);render();return}
+ let ol=null;try{ol=sessionStorage.getItem("arrivo_openlogin");sessionStorage.removeItem("arrivo_openlogin")}catch(e){}
+ if(!session){S.mode=authErr||S.co||ol?"login":"home";if(authErr)history.replaceState(null,"",location.pathname);render();return}
  S.email=session.user.email||"";
  if(recovering){S.mode="reset";render();return}
  const {data,error}=await sb.rpc("whoami");
@@ -1440,7 +1484,7 @@ function homeView(){
    <p>${t3("Kim harada, kim aparır, hansı otelə gedir: zəng və WhatsApp qrupları olmadan.","Who is where, who drives them, which hotel they go to — without calls and WhatsApp groups.","Кто где, кто везёт, в какой отель — без звонков и WhatsApp-групп.")}</p>
    <div class="lp-b"><h3>${t3("Agentlik, otel, bələdçi, tədbir","Agency, hotel, guide, event","Агентство, отель, гид, мероприятие")}</h3><p>${t3("Qonağın bütün səfərini bir proqramda qurun, bir linklə hamıya göstərin.","Build the guest's whole trip in one plan and share it with one link.","Соберите всю поездку гостя в одной программе и поделитесь одной ссылкой.")}</p><button class="btn" id="goPlan">${t3("Proqram qur","Build a plan","Создать программу")}</button></div>
    <div class="lp-b"><h3>${t3("Transfer şirkəti","Transfer company","Трансферная компания")}</h3><p>${t3("Dispetçer paneli, sürücü tətbiqi, canlı xəritə, reys izləmə və Arrivo-dan gələn sifarişlər.","Dispatch panel, driver app, live map, flight tracking and orders from Arrivo.","Панель диспетчера, приложение водителя, живая карта, отслеживание рейсов и заказы из Arrivo.")}</p><button class="btn" id="goCo">${t3("Şirkətimi qoş","Join as a company","Подключить компанию")}</button></div>
-   <p class="lp-free">${t3("Qoşulmaq pulsuzdur.","Joining is free.","Подключение бесплатно.")}</p></div>
+   <div class="lp-demo"><button type="button" class="btn ghostw" data-demo>${t3("Demoya bax","Try the demo","Открыть демо")}</button><span>${t3("Qeydiyyatsız, nümunə məlumatlarla. Qoşulmaq pulsuzdur.","No sign-up, sample data. Joining is free.","Без регистрации, с примерами. Подключение бесплатно.")}</span></div></div>
  </section>
  <h2 class="lp-h">${t3("Niyə Arrivo","Why Arrivo","Почему Arrivo")}</h2>
  <section class="lp-feat">${F.map(x=>`<div>${ic(x[0])}<h3>${x[1]}</h3><p>${x[2]}</p></div>`).join("")}</section>
