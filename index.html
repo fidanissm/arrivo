@@ -227,6 +227,7 @@ body.customer .tabs,body.customer .datep{display:none}
 .reqf{padding:0 16px 16px}
 .livewrap{padding-bottom:0}.livewrap .box{overflow:hidden}
 #lmap{height:320px;background:var(--card2)}
+#lmap,#tmap{position:relative;z-index:0}
 .tmapw{max-width:390px;margin:0 auto 12px}
 #tmap{height:250px;border-radius:24px;overflow:hidden;border:1px solid var(--line);background:var(--card2)}
 .tmap-n{text-align:center;font-weight:800;margin:10px 0 0;font-size:15px}
@@ -753,7 +754,7 @@ function openDrawer(t,keep){
  const fl=isNew?[]:flags(t,list);
  $("#dr").innerHTML=`<div class="dh"><h2 id="drT">${isNew?"Yeni transfer":esc(t.name)}</h2><button class="x" id="dx" aria-label="Bağla">×</button></div>
  ${fl.length?`<div class="sect"><div class="flags" style="justify-content:flex-start">${fl.map(f=>`<span class="flag ${f[1]}">${esc(f[0])}</span>`).join("")}</div></div>`:""}
- ${!isNew&&t.lat!=null&&["enroute","arrived","pickedup"].includes(t.status)?`<div class="sect"><a class="btn sec" style="text-decoration:none;display:inline-flex;align-items:center" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${+t.lat},${+t.lng}">📍 Sürücünün yeri xəritədə</a></div>`:""}
+ ${!isNew&&t.lat!=null&&["enroute","arrived","pickedup"].includes(t.status)?`<div class="sect"><a class="btn sec" style="text-decoration:none;display:inline-flex;align-items:center" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${+t.lat},${+t.lng}">Sürücünün yeri Google Maps-də</a></div>`:""}
  <form id="fT">
   <label>Növ<select name="type"><option value="arr" ${t.type!=="dep"?"selected":""}>Qarşılama (hava limanı → ünvan)</option><option value="dep" ${t.type==="dep"?"selected":""}>Yola salma (ünvan → hava limanı)</option></select></label>
   <label>Tarix<input type="date" name="date" value="${esc(t.date||S.date)}" required></label>
