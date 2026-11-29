@@ -376,6 +376,35 @@ input,select,textarea,.tools input[type=search]{border-radius:12px}
 .lp-co h2{margin:0 0 8px;font-size:28px;color:#fff}.lp-co p{margin:0;color:#C8CCF0;max-width:40em}
 .lp-co .btn{width:auto;padding:0 28px}
 @media(max-width:860px){.lp-hero{grid-template-columns:1fr;padding:28px 18px 18px;border-radius:22px;gap:24px}.lp-steps,.lp-feat{grid-template-columns:1fr}.lp-co{grid-template-columns:1fr;padding:24px}.find .row{grid-template-columns:1fr 1fr}.find .row label:first-child{grid-column:1/-1}}
+/* Səyahət proqramı */
+.cseg{display:flex;gap:4px;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:4px;margin:0 0 14px;width:max-content;max-width:100%}
+.cseg button{border:0;background:none;font:inherit;font-weight:700;font-size:14px;padding:8px 14px;border-radius:10px;color:var(--mut);cursor:pointer}
+.cseg button[aria-selected="true"]{background:var(--card);color:var(--ink,inherit);box-shadow:var(--sh)}
+.tp-card{display:grid;gap:3px;width:100%;text-align:left;padding:14px 16px;margin:0 0 10px;font:inherit;color:inherit;cursor:pointer}
+.tp-card b{font-size:17px}.tp-card span{font-size:14px}
+.tp-share{padding:14px 16px;margin-top:12px}.tp-share p{margin:4px 0 10px;font-size:14px}
+.tp-url{display:flex;gap:8px;flex-wrap:wrap}.tp-url input{flex:1 1 220px;min-width:0}
+.tp-url a{text-decoration:none;display:inline-flex;align-items:center}
+.tp-day h3{font-size:16px;margin:22px 0 8px}
+.tp-l{list-style:none;margin:0;padding:0 0 0 18px;border-left:2px solid var(--line);display:grid;gap:10px}
+.tp-it{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;box-shadow:var(--sh)}
+.tp-it:before{content:"";position:absolute;left:-26px;top:22px;width:12px;height:12px;border-radius:50%;background:var(--card);border:2px solid var(--line)}
+.tp-it.s-confirmed:before,.tp-it.s-done:before{background:var(--indigo);border-color:var(--indigo)}
+.tp-it.s-live:before{background:var(--coral);border-color:var(--coral);box-shadow:0 0 0 5px color-mix(in srgb,var(--coral) 25%,transparent)}
+.tp-it.s-cancelled{opacity:.55}.tp-it.s-cancelled .tp-h b{text-decoration:line-through}
+.tp-ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,var(--indigo) 12%,transparent);color:var(--indigo)}
+.tp-it.k-transfer .tp-ic{background:color-mix(in srgb,var(--coral) 16%,transparent);color:var(--coral)}
+.tp-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}.tp-h b{font-size:16px}
+.tp-t{font-weight:800;font-variant-numeric:tabular-nums}
+.tp-k{font-size:12px;color:var(--mut)}
+.tp-st{margin-left:auto;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--card2);border:1px solid var(--line);color:var(--mut)}
+.s-confirmed .tp-st,.s-done .tp-st{background:color-mix(in srgb,var(--indigo) 12%,transparent);border-color:transparent;color:var(--indigo)}
+.s-live .tp-st{background:var(--coral);border-color:transparent;color:#fff}
+.tp-s{font-size:14px;margin-top:3px}.tp-who{font-size:14px;margin-top:6px;padding:8px 10px;border-radius:12px;background:var(--card2)}
+.tp-warn{font-size:14px;margin-top:4px;color:var(--red);font-weight:700}
+.tp-it select{width:auto}
+.tp-f[data-k="transfer"] .on{display:none}.tp-f:not([data-k="transfer"]) .ox{display:none}
+.lp-co.lp-plan{background:var(--card);box-shadow:var(--sh);color:var(--ink);border:1px solid var(--line)}.lp-plan h2{color:var(--ink)}.lp-plan p{color:var(--mut)}.lp-co.lp-plan:after{background:var(--coral);opacity:.14}
 </style>
 </head>
 <body>
@@ -515,7 +544,7 @@ function render(){
  $("#date").value=S.date;$("#dateL").textContent=dayLabel(S.date)+(S.date===todayStr()?" · "+nice(S.date):"");
  const m=$("#main");
  updateLive();geoSync();
- document.body.classList.toggle("on-admin",["admin","market","orders","report"].includes(S.role));
+ document.body.classList.toggle("on-admin",["admin","market","orders","report","trips"].includes(S.role));
  document.body.classList.toggle("gate",["home","login","register","pending","blocked","reset"].includes(S.mode));
  if(S.mode==="loading"){m.innerHTML=`<p class="note">${S.stale?"Baza hələ cavab vermir, internet bağlantısını yoxlayın.":"Yüklənir…"}</p>`;return}
  if(S.mode==="home"){m.innerHTML=homeView();return}
@@ -525,8 +554,8 @@ function render(){
  if(S.mode==="pending"||S.mode==="blocked"){m.innerHTML=waitView();return}
  const hadQ=document.activeElement&&document.activeElement.id==="q",qPos=hadQ?document.activeElement.selectionStart:0;
  const banner=S.mode==="local"?`<p class="note"><b>Sınaq rejimi:</b> Supabase ayarları doldurulmayıb, dəyişikliklər yalnız bu səhifədə qalır və yeniləyəndə silinir.</p>`:S.stale?`<p class="note">Məlumat köhnə ola bilər, bağlantı bərpa olunur…</p>`:"";
- const keep=[...m.querySelectorAll("form#fReq,form#fCo,form.offer")].map(f=>({k:f.id?"#"+f.id:`form.offer[data-req="${f.dataset.req}"]`,v:[...f.elements].filter(x=>x.name).map(x=>[x.name,x.value]),open:f.closest("details")?.open}));
- m.innerHTML=banner+(["coord","market","orders","driver"].includes(S.role)?installBar()+notifBar():"")+({coord,driver,fleet,cust,admin,orders,market,report}[S.role]||coord)();
+ const keep=[...m.querySelectorAll("form#fReq,form#fCo,form#fTrip,form#fItem,form.offer")].map(f=>({k:f.id?"#"+f.id:`form.offer[data-req="${f.dataset.req}"]`,v:[...f.elements].filter(x=>x.name).map(x=>[x.name,x.value]),open:f.closest("details")?.open}));
+ m.innerHTML=banner+(["coord","market","orders","trips","driver"].includes(S.role)?installBar()+notifBar():"")+({coord,driver,fleet,cust,admin,orders,market,report,trips}[S.role]||coord)();
  keep.forEach(s=>{const f=m.querySelector(s.k);if(!f)return;s.v.forEach(([n,v])=>{if(f.elements[n])f.elements[n].value=v});const d=f.closest("details");if(d&&s.open!=null)d.open=s.open});
  const mk=S.market?S.market.filter(x=>x.state==="open"&&(!x.my_offer||x.my_offer.status==="withdrawn")).length:0;$("#mktN").textContent=mk||"";
  if(hadQ){const q=$("#q");if(q){q.focus();q.setSelectionRange(qPos,qPos)}}
@@ -772,6 +801,7 @@ $("#main").addEventListener("click",async e=>{
   $("#lmsg").textContent=error?(/rate|seconds/i.test(error.message)?t3("Bir az gözləyin, sonra yenidən cəhd edin.","Please wait a bit and try again.","Подождите немного и попробуйте снова."):t3("Xəta: ","Error: ","Ошибка: ")+error.message):t3("Parolu yeniləmək üçün link "+em+" ünvanına göndərildi. Spam qovluğuna da baxın.","A password reset link was sent to "+em+". Check your spam folder too.","Ссылка для сброса пароля отправлена на "+em+". Проверьте и папку «Спам».");return}
  if(g("#goBook")||g("#goLogin")){S.mode="login";render();window.scrollTo(0,0);return}
  if(g("#goCo")){try{localStorage.setItem("arrivo_wantco","1")}catch(e){}S.mode="login";render();window.scrollTo(0,0);toast(t3("Əvvəlcə daxil olun və ya hesab yaradın, sonra şirkət qeydiyyatı açılacaq","Sign in or create an account first, then company sign-up opens","Сначала войдите или создайте аккаунт, затем откроется регистрация компании"));return}
+ if(g("#goPlan")){try{localStorage.setItem("arrivo_wantplan","1")}catch(e){}S.mode="login";render();window.scrollTo(0,0);toast(t3("Daxil olun və ya hesab yaradın, sonra proqram qurmağa başlayın","Sign in or create an account, then start your first plan","Войдите или создайте аккаунт, затем создайте программу"));return}
  if(g("#goHome")){S.mode="home";render();window.scrollTo(0,0);return}
  if(g("#coX")){try{localStorage.removeItem("arrivo_co")}catch(e){}S.co=null;render();return}
  if(g("#coCopy")){const u=coUrl();(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast("Link kopyalandı"),()=>prompt("Linki kopyalayın:",u));return}
@@ -841,6 +871,124 @@ $("#main").addEventListener("submit",async e=>{
  if(f.id==="fVeh"){await save("vehicles",{model:o.model.trim(),plate:o.plate.trim().toUpperCase(),seats:+o.seats||4,color:o.color.trim()},"Maşın əlavə olundu")}
 });
 setInterval(()=>{if(S.mode!=="loading"&&!sel&&!document.activeElement?.matches?.("input,select,textarea"))render()},60000);
+
+/* ===== Səyahət proqramı ===== */
+const TK={transfer:["Transfer","Transfer","Трансфер"],hotel:["Otel","Hotel","Отель"],tour:["Tur","Tour","Тур"],event:["Tədbir","Event","Мероприятие"],note:["Qeyd","Note","Заметка"]};
+const TS={planned:["Planlaşdırılıb","Planned","Запланировано"],confirmed:["Təsdiqlənib","Confirmed","Подтверждено"],live:["İndi gedir","In progress","Сейчас идёт"],done:["Tamamlandı","Done","Завершено"],cancelled:["Ləğv edildi","Cancelled","Отменено"]};
+const TI={transfer:'<path d="M3 13l2-5a2 2 0 0 1 2-1h10a2 2 0 0 1 2 1l2 5v5h-2M5 18H3v-5h18M7 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/>',
+ hotel:'<path d="M3 20V6M21 20v-6a3 3 0 0 0-3-3h-8v6M3 17h18M7 11a2 2 0 1 0 0-.01"/>',
+ tour:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+ event:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.8 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
+ note:'<path d="M5 4h14v12l-4 4H5zM15 20v-4h4M8 9h8M8 13h5"/>'};
+const tIco=k=>`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TI[k]||TI.note}</svg>`;
+const tk=k=>t3(...(TK[k]||TK.note)),ts=k=>t3(...(TS[k]||TS.planned));
+const tripUrl=c=>location.origin+location.pathname+"#p="+c;
+const tDays=a=>{const m=new Map();a.forEach(i=>{if(!m.has(i.day))m.set(i.day,[]);m.get(i.day).push(i)});return [...m]};
+const tRange=t=>t.first_day?(t.first_day===t.last_day?cDay(t.first_day):cDay(t.first_day)+" – "+cDay(t.last_day)):t3("Hələ addım yoxdur","No steps yet","Шагов пока нет");
+async function loadTrips(){const {data,error}=await sb.rpc("my_trips");if(error){toast(t3("Proqramlar yüklənmədi","Could not load trips","Не удалось загрузить программы"));return}S.trips=data||[]}
+async function loadTrip(id){const {data,error}=await sb.rpc("trip_get",{p_id:id});if(error){toast(error.message);S.tripId=null;S.trip=null;return}S.trip=data}
+const cSeg=()=>`<div class="cseg" role="tablist">${[["orders",t3("Transferlərim","My transfers","Мои трансферы")],["trips",t3("Səyahət proqramları","Trip plans","Программы поездок")]].map(([k,v])=>`<button type="button" role="tab" data-ctab="${k}" aria-selected="${S.role===k}">${v}</button>`).join("")}</div>`;
+
+// bir addımın kartı (sahib və paylaşma linki üçün ortaq)
+function tItem(i,own){
+ const st=i.status,tr=i.kind==="transfer";let sub="",acts="";
+ if(tr){const where=i.t_type==="arr"?t3("Hava limanı → ","Airport → ","Аэропорт → ")+esc(i.place):esc(i.place)+t3(" → Hava limanı"," → Airport"," → Аэропорт");
+  sub=`<div class="tp-s">${where}${i.flight?` · ${t3("Reys","Flight","Рейс")} ${esc(i.flight)}`:""}${i.pax?` · ${+i.pax} ${t3("nəfər","pax","чел.")}`:""}</div>`;
+  if(i.flight_cancelled)sub+=`<div class="tp-warn">${t3("Reys ləğv edilib","Flight cancelled","Рейс отменён")}</div>`;
+  else if(i.est&&i.t_type==="arr")sub+=`<div class="tp-s">${t3("Gözlənilən eniş","Expected landing","Ожидаемая посадка")}: <b>${esc(i.est)}</b>${i.flight_status?" · "+esc(i.flight_status):""}</div>`;
+  if(i.company)sub+=`<div class="tp-who"><b>${esc(i.company)}</b>${i.driver?` · ${t3("Sürücü","Driver","Водитель")} ${esc(i.driver)}`:""}${i.car?` · ${esc(i.car)}`:""}${i.plate?` <span class="plate">${esc(i.plate)}</span>`:""}${i.transfer_status&&ST3[i.transfer_status]&&st!=="cancelled"?`<br><span class="mut">${esc(stx(i.transfer_status))}</span>`:""}</div>`;
+  else if(st==="planned")sub+=`<div class="tp-s mut">${+i.offers_n?t3(`${+i.offers_n} şirkət qiymət təklif edib`,`${+i.offers_n} offers received`,`Предложений: ${+i.offers_n}`):t3("Transfer şirkətlərindən təklif gözlənilir","Waiting for offers from transfer companies","Ждём предложений от трансферных компаний")}</div>`;
+  if(own&&st==="planned"&&+i.offers_n)acts+=`<button class="btn" data-ctab="orders">${t3("Təklifi seç","Choose an offer","Выбрать предложение")}</button>`;
+  if(i.track_code&&["confirmed","live"].includes(st))acts+=`<button class="btn ${st==="live"?"":"sec"}" data-track="${esc(i.track_code)}">${t3("Canlı izlə","Track live","Отследить")}</button>`;
+  if(own&&i.company_phone){const tel=String(i.company_phone).replace(/[^\d+]/g,"");if(tel)acts+=`<a class="btn ghost" href="tel:${esc(tel)}">${t3("Şirkətə zəng","Call company","Позвонить")}</a>`}}
+ else{sub=`${i.place?`<div class="tp-s">${esc(i.place)}</div>`:""}${i.details?`<div class="tp-s">${esc(i.details)}</div>`:""}${i.contact?`<div class="tp-s">${t3("Əlaqə","Contact","Контакт")}: ${esc(i.contact)}</div>`:""}`;
+  if(own)acts+=`<select data-tist="${esc(i.id)}" aria-label="${t3("Vəziyyət","Status","Статус")}">${["planned","confirmed","done","cancelled"].map(k=>`<option value="${k}" ${k===st?"selected":""}>${ts(k)}</option>`).join("")}</select>`}
+ if(own&&!(tr&&st!=="planned"&&st!=="cancelled"))acts+=`<button class="btn ghost" data-tidel="${esc(i.id)}">${t3("Sil","Remove","Удалить")}</button>`;
+ return `<li class="tp-it k-${i.kind} s-${st}"><span class="tp-ic">${tIco(i.kind)}</span><div class="tp-b"><div class="tp-h"><span class="tp-t">${esc(i.time||"")}</span><b>${esc(tr?i.t_type==="arr"?t3("Hava limanından qarşılama","Airport pickup","Встреча в аэропорту"):t3("Hava limanına aparma","Airport drop-off","Трансфер в аэропорт"):i.title)}</b><span class="tp-k">${tk(i.kind)}</span><span class="tp-st">${ts(st)}</span></div>${sub}${acts?`<div class="rq-acts">${acts}</div>`:""}</div></li>`}
+const tBoard=(items,own)=>items.length?tDays(items).map(([d,a])=>`<section class="tp-day"><h3>${esc(cDay(d))}</h3><ol class="tp-l">${a.map(i=>tItem(i,own)).join("")}</ol></section>`).join(""):`<div class="empty">${own?t3("Proqram boşdur. Aşağıdan ilk addımı əlavə edin: məsələn, hava limanından qarşılama.","This plan is empty. Add the first step below, for example an airport pickup.","Программа пуста. Добавьте первый шаг ниже, например встречу в аэропорту."):t3("Proqram hələ hazırlanır.","The plan is still being prepared.","Программа ещё готовится.")}</div>`;
+const tSum=items=>{const n=k=>items.filter(i=>i.status===k).length,a=items.filter(i=>i.status!=="cancelled").length;return a?t3(`${a} addım · ${n("confirmed")+n("live")+n("done")} təsdiqlənib`,`${a} steps · ${n("confirmed")+n("live")+n("done")} confirmed`,`Шагов: ${a} · подтверждено: ${n("confirmed")+n("live")+n("done")}`):""};
+
+function trips(){
+ if(S.tripId)return tripEdit();
+ const L=S.trips;if(!L)return cSeg()+`<p class="note">${t3("Yüklənir…","Loading…","Загрузка…")}</p>`;
+ return `${langBar(tlang())}${cSeg()}<section class="hero"><p class="hi">${t3("Səyahət proqramı","Trip plan","Программа поездки")}</p><h1>${t3("Qonağın bütün səfəri bir yerdə","Your guest's whole trip in one place","Вся поездка гостя в одном месте")}</h1>
+ <p class="lead">${t3("Hava limanı, otel, turlar, tədbir və geri dönüş. Bir link göndərin: qonaq, bələdçi, otel və transfer şirkəti eyni planı və sürücünün harada olduğunu canlı görsün.","Airport, hotel, tours, events and the way back. Share one link so the guest, guide, hotel and transfer company see the same plan and where the driver is, live.","Аэропорт, отель, туры, мероприятия и обратный путь. Отправьте одну ссылку — гость, гид, отель и трансферная компания видят один план и где сейчас водитель.")}</p></section>
+ ${L.length?`<section class="grp"><h2>${t3("Proqramlarım","My plans","Мои программы")}<span>${L.length}</span></h2>${L.map(t=>`<button class="box tp-card" data-trip="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(tRange(t))}${t.guest_name?" · "+esc(t.guest_name):""}${+t.pax>1?" · "+(+t.pax)+" "+t3("nəfər","people","чел."):""}</span><span class="mut">${+t.items} ${t3("addım","steps","шагов")}${t.org?" · "+esc(t.org):""}</span></button>`).join("")}</section>`:""}
+ <section class="box" style="margin-top:12px"><details ${L.length?"":"open"}><summary>+ ${t3("Yeni proqram","New plan","Новая программа")}</summary><form id="fTrip" class="reqf">
+  <label class="full">${t3("Proqramın adı","Plan name","Название программы")}<input name="title" required maxlength="80" placeholder="${t3("Məs. Müller ailəsi, 3–7 dekabr","e.g. Müller family, 3–7 Dec","Напр. семья Мюллер, 3–7 декабря")}"></label>
+  <label>${t3("Qonaq (ad, soyad)","Guest (full name)","Гость (имя, фамилия)")}<input name="guest_name" maxlength="80"></label>
+  <label>${t3("Qonağın telefonu","Guest phone","Телефон гостя")}<input name="guest_phone" type="tel" maxlength="25" placeholder="+994…"></label>
+  <label>${t3("Nəfər","People","Человек")}<input name="pax" type="number" min="1" max="200" value="1"></label>
+  <label>${t3("Təşkilat (könüllü)","Organisation (optional)","Организация (необяз.)")}<input name="org" maxlength="80" placeholder="${t3("Agentlik, otel və ya tədbir","Agency, hotel or event","Агентство, отель или мероприятие")}"></label>
+  <label class="full">${t3("Qeyd","Note","Заметка")}<textarea name="note" maxlength="500" placeholder="${t3("Hamının görəcəyi ümumi məlumat: görüş yeri, bələdçinin nömrəsi…","Shared info everyone sees: meeting point, guide's number…","Общая информация для всех: место встречи, номер гида…")}"></textarea></label>
+  <div class="acts"><button class="btn">${t3("Proqramı yarat","Create plan","Создать программу")}</button></div></form></details></section>`}
+
+function tripEdit(){
+ const t=S.trip;if(!t)return `<p class="note">${t3("Yüklənir…","Loading…","Загрузка…")}</p>`;
+ const u=tripUrl(t.code),wa="https://wa.me/?text="+encodeURIComponent(t3("Səfər proqramı","Trip plan","Программа поездки")+" — "+t.title+": "+u);
+ const d=S.tLast||{};const k=S.tKind||"transfer";
+ return `${langBar(tlang())}<p style="margin:0 0 10px"><button class="linkb" id="tripBack">← ${t3("Bütün proqramlar","All plans","Все программы")}</button></p>
+ <section class="hero"><p class="hi">${esc(t.org||t3("Səyahət proqramı","Trip plan","Программа поездки"))}</p><h1>${esc(t.title)}</h1>
+  <p class="lead">${[t.guest_name&&esc(t.guest_name),+t.pax>1&&(+t.pax)+" "+t3("nəfər","people","чел."),tSum(t.items)].filter(Boolean).join(" · ")}</p>${t.note?`<p class="lead" style="margin-top:6px">${esc(t.note)}</p>`:""}</section>
+ <section class="box tp-share"><b>${t3("Paylaşma linki","Share link","Ссылка для доступа")}</b><p class="mut">${t3("Qonağa, bələdçiyə, otelə göndərin. Giriş tələb etmir, telefon nömrələri gizlidir.","Send it to the guest, guide or hotel. No sign-in needed; phone numbers stay hidden.","Отправьте гостю, гиду или отелю. Вход не нужен, номера телефонов скрыты.")}</p>
+  <div class="tp-url"><input readonly value="${esc(u)}" aria-label="Link"><button class="btn sec" id="tripCopy" data-u="${esc(u)}">${t3("Kopyala","Copy","Копировать")}</button><a class="btn sec" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a><a class="btn sec" href="${esc(u)}" target="_blank" rel="noopener">${t3("Bax","Open","Открыть")}</a></div></section>
+ <div class="tp-board">${tBoard(t.items,true)}</div>
+ <section class="box" style="margin-top:12px"><h3 style="margin:0 0 8px">+ ${t3("Addım əlavə et","Add a step","Добавить шаг")}</h3><form id="fItem" class="reqf tp-f" data-k="${k}">
+  <label class="full">${t3("Nə?","What?","Что?")}<select name="kind" data-tkind>${Object.keys(TK).map(x=>`<option value="${x}" ${x===k?"selected":""}>${tk(x)}</option>`).join("")}</select></label>
+  <label class="ox">${t3("İstiqamət","Direction","Направление")}<select name="type"><option value="arr">${t3("Hava limanı → ünvan","Airport → address","Аэропорт → адрес")}</option><option value="dep">${t3("Ünvan → hava limanı","Address → airport","Адрес → аэропорт")}</option></select></label>
+  <label>${t3("Tarix","Date","Дата")}<input type="date" name="date" min="${todayStr()}" value="${esc(d.date&&d.date>=todayStr()?d.date:todayStr())}" required></label>
+  <label><span class="ox">${t3("Eniş / uçuş vaxtı","Landing / flight time","Время посадки / вылета")}</span><span class="on">${t3("Vaxt","Time","Время")}</span><input type="time" name="sched"></label>
+  <label class="ox">${t3("Reys nömrəsi","Flight number","Номер рейса")}<input name="flight" maxlength="10" placeholder="J2 61"></label>
+  <label class="ox">${t3("Haradan / haraya uçuş","Flying from / to","Откуда / куда")}<input name="city" maxlength="40"></label>
+  <label class="on full">${t3("Adı","Name","Название")}<input name="title" maxlength="100" placeholder="${t3("Hilton Baku · Qobustan turu · Konfrans","Hilton Baku · Gobustan tour · Conference","Hilton Baku · Тур в Гобустан · Конференция")}"></label>
+  <label class="full"><span class="ox">${t3("Otel / ünvan","Hotel / address","Отель / адрес")}</span><span class="on">${t3("Yer","Place","Место")}</span><input name="address" maxlength="140" value="${esc(d.address||"")}"></label>
+  <label class="on">${t3("Əlaqə (könüllü)","Contact (optional)","Контакт (необяз.)")}<input name="contact" maxlength="80" placeholder="${t3("Bələdçi Aysel, +994…","Guide Aysel, +994…","Гид Айсель, +994…")}"></label>
+  <label class="ox">${t3("Qonağın telefonu","Guest phone","Телефон гостя")}<input name="phone" type="tel" maxlength="25" value="${esc(t.guest_phone||"")}" placeholder="+994…"></label>
+  <label class="ox">${t3("Nəfər","Passengers","Пассажиры")}<input name="pax" type="number" min="1" max="60" value="${esc(t.pax||1)}"></label>
+  <label class="full">${t3("Qeyd","Note","Заметка")}<textarea name="details" maxlength="300"></textarea></label>
+  <p class="ox full note" style="margin:0">${t3("Transfer şirkətlərinə sifariş gedəcək. Təklifləri «Transferlərim» bölməsində seçirsiniz, sonra sürücü və maşın burada görünəcək.","An order goes to transfer companies. Choose an offer under “My transfers”; the driver and car then appear here.","Заказ уйдёт трансферным компаниям. Выберите предложение в «Мои трансферы» — затем здесь появятся водитель и машина.")}</p>
+  <div class="acts"><button class="btn">${t3("Əlavə et","Add","Добавить")}</button></div></form></section>
+ <p style="margin:18px 0 0;text-align:center"><button class="btn ghost" id="tripDel">${t3("Proqramı sil","Delete plan","Удалить программу")}</button></p>`}
+
+$("#main").addEventListener("click",async e=>{
+ const g=s=>e.target.closest(s);let b;
+ if(b=g("[data-ctab]")){S.role=b.dataset.ctab;if(S.role==="trips"&&!S.tripId)await loadTrips();if(S.role==="orders")await loadMine();render();window.scrollTo(0,0);return}
+ if(b=g("[data-trip]")){S.tripId=b.dataset.trip;S.trip=null;render();await loadTrip(S.tripId);render();window.scrollTo(0,0);return}
+ if(g("#tripBack")){S.tripId=null;S.trip=null;render();await loadTrips();render();return}
+ if(b=g("#tripCopy")){const u=b.dataset.u;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast(t3("Link kopyalandı","Link copied","Ссылка скопирована")),()=>prompt("Link:",u));return}
+ if(b=g("[data-tidel]")){if(!b.dataset.sure){b.dataset.sure=1;b.textContent=t3("Əminsiniz?","Sure?","Уверены?");return}b.disabled=true;
+  const {error}=await sb.rpc("delete_trip_item",{p_item:b.dataset.tidel});if(error)toast(error.message);await loadTrip(S.tripId);render();return}
+ if(b=g("#tripDel")){if(!b.dataset.sure){b.dataset.sure=1;b.textContent=t3("Proqram və açıq transfer sifarişləri silinəcək. Yenə basın","The plan and its open transfer orders will be removed. Tap again","Программа и открытые заказы будут удалены. Нажмите ещё раз");return}b.disabled=true;
+  const {error}=await sb.rpc("delete_trip",{p_id:S.tripId});if(error){toast(error.message);b.disabled=false;return}S.tripId=null;S.trip=null;await loadTrips();render();toast(t3("Proqram silindi","Plan deleted","Программа удалена"));return}
+});
+$("#main").addEventListener("change",async e=>{if(e.target.matches("[data-tkind]")){e.target.form.dataset.k=e.target.value;S.tKind=e.target.value;return}const s=e.target.closest("[data-tist]");if(!s)return;s.disabled=true;
+ const {error}=await sb.rpc("set_trip_item",{p_item:s.dataset.tist,p_status:s.value});if(error)toast(error.message);await loadTrip(S.tripId);render()});
+$("#main").addEventListener("submit",async e=>{const f=e.target;if(f.id!=="fTrip"&&f.id!=="fItem")return;e.preventDefault();
+ const o=Object.fromEntries(new FormData(f)),bt=f.querySelector(".acts button");bt.disabled=true;
+ if(f.id==="fTrip"){const {data:id,error}=await sb.rpc("create_trip",{p:{...o,pax:+o.pax||1}});bt.disabled=false;if(error){toast(error.message);return}
+  S.tripId=id;S.trip=null;await loadTrip(id);render();window.scrollTo(0,0);toast(t3("Proqram yaradıldı. İndi addımları əlavə edin.","Plan created. Now add the steps.","Программа создана. Теперь добавьте шаги."));return}
+ const p={...o,pax:+o.pax||1,lang:tlang(),note:o.details};
+ if(o.kind!=="transfer"){delete p.type;delete p.flight;delete p.city}
+ const {error}=await sb.rpc("add_trip_item",{p_trip:S.tripId,p});bt.disabled=false;if(error){toast(error.message);return}
+ S.tLast={date:o.date,address:o.kind==="transfer"||o.kind==="hotel"?o.address:(S.tLast||{}).address};
+ toast(o.kind==="transfer"?t3("Transfer sifarişi göndərildi, təkliflər gözlənilir","Transfer order sent, waiting for offers","Заказ отправлен, ждём предложений"):t3("Addım əlavə olundu","Step added","Шаг добавлен"));
+ document.activeElement?.blur?.();await loadTrip(S.tripId);render();if(o.kind==="transfer")loadMine()});
+setInterval(async()=>{if(S.mode==="db"&&S.role==="trips"&&S.tripId&&!busyForm()){await loadTrip(S.tripId);render()}},20000);
+
+// Paylaşma linki: #p=kod
+async function tripPage(code){
+ document.body.classList.add("track","customer");let iv=null;
+ $("#main").innerHTML=`<div id="tlang"></div><div id="tbody"><p class="note">…</p></div><p class="legal-links"><a href="#mexfilik" id="tpriv"></a></p>`;
+ const go=trackGo=async()=>{const lg=tlang();document.documentElement.lang=lg;$("#tlang").innerHTML=langBar(lg);$("#tpriv").textContent=TL[lg].priv;
+  if(!sb){$("#tbody").innerHTML=`<div class="empty">${TL[lg].nos}</div>`;return}
+  const {data,error}=await sb.rpc("trip_public",{p_code:code});
+  if(error||!data){$("#tbody").innerHTML=`<div class="empty">${t3("Proqram tapılmadı. Linki yoxlayın.","Plan not found. Please check the link.","Программа не найдена. Проверьте ссылку.")}</div>`;if(iv){clearInterval(iv);iv=null}return}
+  document.title=data.title+" · Arrivo";
+  $("#tbody").innerHTML=`<section class="hero"><p class="hi">${esc(data.org||t3("Səyahət proqramı","Trip plan","Программа поездки"))}</p><h1>${esc(data.title)}</h1>
+   <p class="lead">${[data.guest_name&&t3("Qonaq: ","Guest: ","Гость: ")+esc(data.guest_name),+data.pax>1&&(+data.pax)+" "+t3("nəfər","people","чел."),tSum(data.items)].filter(Boolean).join(" · ")}</p>${data.note?`<p class="lead" style="margin-top:6px">${esc(data.note)}</p>`:""}</section>
+   <div class="tp-board">${tBoard(data.items,false)}</div><p class="note" style="text-align:center;margin-top:14px">${t3("Səhifə avtomatik yenilənir.","This page updates automatically.","Страница обновляется автоматически.")}</p>`};
+ await go();iv=setInterval(go,20000);
+}
 
 /* ===== Başlanğıc ===== */
 const BRAND=`<div class="brand"><i><svg viewBox="0 0 100 100" width="24" height="24" aria-hidden="true"><g transform="translate(58 4) scale(1.55) rotate(135 12 12)"><path fill="#FF7A59" d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></g><path fill="#fff" d="M18 64l6-18c1.5-4.5 4.5-7 9-7h34c4.5 0 7.5 2.5 9 7l6 18v18c0 2-1.5 3.5-3.5 3.5h-8c-2 0-3.5-1.5-3.5-3.5v-4H33v4c0 2-1.5 3.5-3.5 3.5h-8c-2 0-3.5-1.5-3.5-3.5z"/><path fill="#1B1F3B" d="M29 62l4.5-13c.8-2.2 2.2-3.5 4.5-3.5h24c2.3 0 3.7 1.3 4.5 3.5L71 62z"/><circle cx="29" cy="71" r="4.5" fill="#1B1F3B"/><circle cx="71" cy="71" r="4.5" fill="#1B1F3B"/><rect x="41" y="68.5" width="18" height="5" rx="2.5" fill="#1B1F3B"/></svg></i><span class="wm">arr<span class="wi">ı</span>vo</span></div>`;
@@ -921,7 +1069,7 @@ function orders(){
   else b=`<p class="rq-mut">${r.status==="cancelled"?t3("Ləğv edilib","Cancelled","Отменён"):t3("Vaxtı keçib, təklif seçilməyib","Expired, no offer chosen","Истёк, предложение не выбрано")}</p>`;
   return `<div class="box rq">${reqHead(r)}${b}</div>`};
  const sec=(t,a)=>a.length?`<section class="grp"><h2>${t}<span>${a.length}</span></h2>${a.map(card).join("")}</section>`:"";
- return `${langBar(tlang())}${coCard()}<section class="hero"><p class="hi">${greet()}!</p><h1>${open.length?t3(`${open.length} açıq sifariş · ${nOf} təklif`,`Open orders: ${open.length} · Offers: ${nOf}`,`Открытых заказов: ${open.length} · Предложений: ${nOf}`):t3("Hava limanı transferi sifariş edin","Book an airport transfer","Закажите трансфер из аэропорта")}</h1>
+return `${langBar(tlang())}${cSeg()}${coCard()}<section class="hero"><p class="hi">${greet()}!</p><h1>${open.length?t3(`${open.length} açıq sifariş · ${nOf} təklif`,`Open orders: ${open.length} · Offers: ${nOf}`,`Открытых заказов: ${open.length} · Предложений: ${nOf}`):t3("Hava limanı transferi sifariş edin","Book an airport transfer","Закажите трансфер из аэропорта")}</h1>
   <p class="lead">${t3("Sifarişinizi yazın, transfer şirkətləri qiymət təklif etsin, ən uyğununu seçin. Sürücü və maşın məlumatı sonra linkdə görünəcək.","Tell us about your trip, transfer companies send their prices, and you choose the best one. Driver and car details will appear in your link.","Опишите поездку — трансферные компании пришлют цены, а вы выберете лучшую. Данные водителя и машины появятся по ссылке.")}</p></section>
  <section class="box" style="margin-top:12px"><details ${L.length&&!D.address?"":"open"}><summary>+ ${t3("Yeni sifariş","New order","Новый заказ")}</summary><form id="fReq" class="reqf">
   <label>${t3("Növ","Type","Тип")}<select name="type"><option value="arr">${t3("Qarşılama (hava limanı → ünvan)","Arrival (airport → address)","Встреча (аэропорт → адрес)")}</option><option value="dep" ${D.type==="dep"?"selected":""}>${t3("Yola salma (ünvan → hava limanı)","Departure (address → airport)","Проводы (адрес → аэропорт)")}</option></select></label>
@@ -1166,6 +1314,8 @@ async function boot(){
  if(lg){document.body.classList.add("gate");$("#main").innerHTML=legalView(lg[1]);window.scrollTo(0,0);return}
  const m=location.hash.match(/^#t=([A-Za-z0-9]+)/);
  if(m)return trackPage(m[1]);
+ const pm=location.hash.match(/^#p=([A-Za-z0-9]{10,20})/);
+ if(pm)return tripPage(pm[1]);
  const sm=location.hash.match(/^#s=([A-Za-z0-9-]{3,40})/);
  if(sm){try{localStorage.setItem("arrivo_co",sm[1].toLowerCase())}catch(e){}history.replaceState(null,"",location.pathname+location.search)}
  if(!sb){S.mode="local";render();return}
@@ -1180,7 +1330,8 @@ async function boot(){
  const co=me.company,hasCo=!!(me.role&&co&&co.status==="active");
  if(me.is_admin)$('.tab[data-r="admin"]').hidden=false;
  if(!me.role&&!me.is_admin){let wc=null;try{wc=localStorage.getItem("arrivo_wantco");localStorage.removeItem("arrivo_wantco")}catch(e){}
-  document.body.classList.add("customer");document.documentElement.lang=tlang();$("#logout").textContent=t3("Çıxış","Sign out","Выйти");S.role="orders";await loadMine();S.mode=wc?"register":"db";render();
+  document.body.classList.add("customer");document.documentElement.lang=tlang();$("#logout").textContent=t3("Çıxış","Sign out","Выйти");let wp=null;try{wp=localStorage.getItem("arrivo_wantplan");localStorage.removeItem("arrivo_wantplan")}catch(e){}
+  S.role=wp?"trips":"orders";await loadMine();if(wp)await loadTrips();S.mode=wc?"register":"db";render();
   setInterval(async()=>{if(S.mode==="db"&&!busyForm()){await loadMine();render()}},20000);return}
  if(!hasCo&&!me.is_admin){S.mode=co&&co.status==="blocked"?"blocked":"pending";render();return}
  if(hasCo)$("#coName").textContent=co.name;
@@ -1239,6 +1390,9 @@ function homeView(){
  <section class="lp-steps">${S3.map((x,i)=>`<div><b>${i+1}</b><h3>${x[0]}</h3><p>${x[1]}</p></div>`).join("")}</section>
  <h2 class="lp-h">${t3("Niyə Arrivo","Why Arrivo","Почему Arrivo")}</h2>
  <section class="lp-feat">${F.map(x=>`<div>${ic(x[0])}<h3>${x[1]}</h3><p>${x[2]}</p></div>`).join("")}</section>
+ <section class="lp-co lp-plan"><div><h2>${t3("Agentlik, otel, bələdçi və ya tədbir təşkilatçısısınız?","Agency, hotel, guide or event organiser?","Агентство, отель, гид или организатор?")}</h2>
+  <p>${t3("Qonağın bütün səfərini bir proqramda qurun: hava limanı, otel, turlar, tədbir və geri dönüş. Bir link göndərin, qonaq da, komandanız da sürücünü və hər addımı canlı görsün.","Build the guest's whole trip in one plan: airport, hotel, tours, events and the way back. Share one link so the guest and your team see the driver and every step live.","Соберите всю поездку гостя в одной программе: аэропорт, отель, туры, мероприятия и обратный путь. Одна ссылка — и гость, и команда видят водителя и каждый шаг вживую.")}</p></div>
+  <button class="btn big" id="goPlan">${t3("Proqram qur","Build a trip plan","Создать программу")}</button></section>
  <section class="lp-co"><div><h2>${t3("Transfer şirkətiniz var?","Run a transfer company?","У вас трансферная компания?")}</h2>
   <p>${t3("Transfer paneli, sürücü tətbiqi, canlı xəritə, reys izləmə, Instagram üçün öz sifariş linkiniz və aylıq hesabat. Qoşulmaq pulsuzdur.","Dispatch panel, driver app, live map, flight tracking, your own booking link for Instagram and monthly reports. Joining is free.","Панель диспетчера, приложение водителя, карта, отслеживание рейсов, своя ссылка для Instagram и отчёты. Подключение бесплатно.")}</p></div>
   <button class="btn big" id="goCo">${t3("Şirkətimi qoş","Join as a company","Подключить компанию")}</button></section>
@@ -1269,6 +1423,7 @@ const KB=[
  {r:"dr",k:["qurasdir","tetbiq","telefona","app","ana ekran"],q:"Arrivo-nu telefona necə quraşdırım?",a:"Android: yuxarıdakı zolaqda <b>Quraşdır</b>. iPhone: Safari-də <b>Paylaş</b> → <b>Ana ekrana əlavə et</b>. Sonra Arrivo adi tətbiq kimi açılır."},
  {r:"co dr",k:["parol","sifre","unutdum","daxil ola bilmirem","giris"],q:"Daxil ola bilmirəm",a:"Girişdə <b>Parolu unutmusunuz?</b> basın, e-poçtunuza link gələcək (spam qovluğuna da baxın). İşçisinizsə, e-poçtunuz <b>Park → Komanda</b>da düz yazılmalıdır."},
  {r:"co dr",k:["elaqe","problem","kömek","komek","destek","support"],q:"Problem həll olmur",a:"<b>arrivo.az@gmail.com</b> ünvanına ekran şəkli ilə yazın, tez cavab verəcəyik."},
+ {r:"cu",k:["proqram","seyahet","sefer","plan","tur","otel","tedbir","trip","itinerary","hotel","программ","поездк","отель"],q:["Səyahət proqramı nədir?","What is a trip plan?","Что такое программа поездки?"],a:["<b>Səyahət proqramları</b> bölməsində qonaq üçün proqram yaradın və addımları əlavə edin: transfer, otel, tur, tədbir, qeyd. Transfer addımı şirkətlərə sifariş kimi gedir. <b>Paylaşma linki</b>ni qonağa, bələdçiyə və otelə göndərin: hamı eyni planı və sürücünün vəziyyətini canlı görür.","In <b>Trip plans</b> create a plan for your guest and add steps: transfer, hotel, tour, event, note. A transfer step goes to companies as an order. Send the <b>share link</b> to the guest, guide and hotel: everyone sees the same plan and the driver's status live.","В разделе <b>Программы поездок</b> создайте программу и добавьте шаги: трансфер, отель, тур, мероприятие, заметка. Трансфер уходит компаниям как заказ. Отправьте <b>ссылку</b> гостю, гиду и отелю — все видят один план и статус водителя вживую."]},
  {r:"cu",k:["sifaris","nece sifaris","transfer sifaris","book","order","заказ","заказать"],q:["Necə sifariş verim?","How do I book?","Как заказать?"],a:["<b>+ Yeni sifariş</b>: tarix, eniş / uçuş vaxtı, reys, otel / ünvan, ad və telefonu yazın → <b>Sifarişi göndər</b>. Şirkətlər qiymət təklif edəcək, ən uyğununu seçəcəksiniz.","Tap <b>+ New order</b>: enter the date, landing / departure time, flight, hotel / address, your name and phone → <b>Send order</b>. Companies will send prices and you choose the best one.","Нажмите <b>+ Новый заказ</b>: дата, время посадки / вылета, рейс, отель / адрес, имя и телефон → <b>Отправить заказ</b>. Компании пришлют цены, вы выберете лучшую."]},
  {r:"cu",k:["teklif","sec","qiymet","offer","price","choose","предлож","цена","выбра"],q:["Təklifi necə seçim?","How do I choose an offer?","Как выбрать предложение?"],a:["Sifarişinizin altında şirkətlərin qiymətləri və reytinqi görünür. Bəyəndiyinizdə <b>Seç</b> → <b>Təsdiqlə</b> basın. Şirkət sizinlə əlaqə saxlayacaq.","Under your order you see each company's price and rating. Tap <b>Choose</b> → <b>Confirm</b> on the one you like. The company will contact you.","Под заказом видны цены и рейтинг компаний. Нажмите <b>Выбрать</b> → <b>Подтвердить</b>. Компания свяжется с вами."]},
  {r:"cu",k:["surucu","harada","izle","xerite","driver","where","track","водител","где","отслед"],q:["Sürücüm haradadır?","Where is my driver?","Где мой водитель?"],a:["Təsdiqlənmiş sifarişdə <b>Transferi izlə</b> basın: sürücünün adı, maşını, nömrəsi və yolda olanda xəritədə yeri görünür.","On your confirmed order tap <b>Track transfer</b>: you will see the driver's name, car, plate and, while on the way, the live location on a map.","В подтверждённом заказе нажмите <b>Отследить</b>: имя водителя, машина, номер и, пока он в пути, его место на карте."]},
