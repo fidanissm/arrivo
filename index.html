@@ -462,6 +462,11 @@ input,select,textarea,.tools input[type=search]{border-radius:12px}
 .tp-blogo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px}.tp-blogo input[type=file]{flex:1;min-width:0}
 .tp-brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin:0 0 12px;box-shadow:var(--sh)}
 .tp-brand b{flex:1;font-size:17px}.tp-brand .btn{width:auto;padding:0 14px;min-height:40px;text-decoration:none;display:inline-flex;align-items:center}
+.tp-gbox{padding:14px 16px;margin-top:12px}.tp-gbox summary{cursor:pointer}
+.tp-gl{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px}.tp-gl li{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:8px 10px;border-radius:12px;background:var(--card2)}
+.tp-gl li>span{display:grid}.tp-gl .mut{font-size:13px}
+.tp-gform{display:grid;grid-template-columns:2fr 1.4fr 70px auto;gap:8px}.tp-gform .btn{width:auto;padding:0 14px}
+@media(max-width:600px){.tp-gform{grid-template-columns:1fr 1fr}.tp-gform input[name=name]{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -616,7 +621,7 @@ function render(){
  if(S.mode==="pending"||S.mode==="blocked"){m.innerHTML=waitView();return}
  const hadQ=document.activeElement&&document.activeElement.id==="q",qPos=hadQ?document.activeElement.selectionStart:0;
  const banner=S.demo?demoBar():S.mode==="local"?`<p class="note"><b>Sınaq rejimi:</b> Supabase ayarları doldurulmayıb, dəyişikliklər yalnız bu səhifədə qalır və yeniləyəndə silinir.</p>`:S.stale?`<p class="note">Məlumat köhnə ola bilər, bağlantı bərpa olunur…</p>`:"";
- const keep=[...m.querySelectorAll("form#fReq,form#fCo,form#fTrip,form#fItem,form#fItemEdit,form#fTripEdit,form#fBrand,form.offer")].map(f=>({k:f.id?"#"+f.id:`form.offer[data-req="${f.dataset.req}"]`,v:[...f.elements].filter(x=>x.name).map(x=>[x.name,x.value]),open:f.closest("details")?.open}));
+ const keep=[...m.querySelectorAll("form#fReq,form#fCo,form#fTrip,form#fItem,form#fItemEdit,form#fTripEdit,form#fBrand,form#fGuest,form.offer")].map(f=>({k:f.id?"#"+f.id:`form.offer[data-req="${f.dataset.req}"]`,v:[...f.elements].filter(x=>x.name).map(x=>[x.name,x.value]),open:f.closest("details")?.open}));
  m.innerHTML=banner+(!S.demo&&["coord","market","orders","trips","driver"].includes(S.role)?installBar()+notifBar():"")+({coord,driver,fleet,cust,admin,orders,market,report,trips}[S.role]||coord)();
  keep.forEach(s=>{const f=m.querySelector(s.k);if(!f)return;s.v.forEach(([n,v])=>{if(f.elements[n])f.elements[n].value=v});const d=f.closest("details");if(d&&s.open!=null)d.open=s.open});
  const mk=S.market?S.market.filter(x=>x.state==="open"&&(!x.my_offer||x.my_offer.status==="withdrawn")).length:0;$("#mktN").textContent=mk||"";
@@ -976,7 +981,7 @@ const cSeg=()=>`<div class="cseg" role="tablist">${[["orders",t3("Transferlərim
 function tItem(i,own){
  const st=i.status,tr=i.kind==="transfer";let sub="",acts="";
  if(tr){const where=i.t_type==="arr"?t3("Hava limanı → ","Airport → ","Аэропорт → ")+esc(i.place):i.t_type==="dep"?esc(i.place)+t3(" → Hava limanı"," → Airport"," → Аэропорт"):i.t_type==="city"?esc(i.place)+" → "+esc(i.dest||""):esc(i.place)+" · "+(+i.hours||0)+" "+t3("saat","h","ч.")+(i.dest?" · "+esc(i.dest):"");
-  sub=`<div class="tp-s">${where}${i.flight?` · ${t3("Reys","Flight","Рейс")} ${esc(i.flight)}`:""}${i.pax?` · ${+i.pax} ${t3("nəfər","pax","чел.")}`:""}</div>`;
+  sub=`${i.guest?`<div class="tp-s"><b>${esc(i.guest)}</b></div>`:""}<div class="tp-s">${where}${i.flight?` · ${t3("Reys","Flight","Рейс")} ${esc(i.flight)}`:""}${i.pax?` · ${+i.pax} ${t3("nəfər","pax","чел.")}`:""}</div>`;
   if(i.flight_cancelled)sub+=`<div class="tp-warn">${t3("Reys ləğv edilib","Flight cancelled","Рейс отменён")}</div>`;
   else if(i.est&&i.t_type==="arr")sub+=`<div class="tp-s">${t3("Gözlənilən eniş","Expected landing","Ожидаемая посадка")}: <b>${esc(i.est)}</b>${i.flight_status?" · "+esc(i.flight_status):""}</div>`;
   if(i.company)sub+=`<div class="tp-who"><b>${esc(i.company)}</b>${i.driver?` · ${t3("Sürücü","Driver","Водитель")} ${esc(i.driver)}`:""}${i.car?` · ${esc(i.car)}`:""}${i.plate?` <span class="plate">${esc(i.plate)}</span>`:""}${i.transfer_status&&ST3[i.transfer_status]&&st!=="cancelled"?`<br><span class="mut">${esc(stx(i.transfer_status))}</span>`:""}</div>`;
@@ -1000,6 +1005,11 @@ function tItem(i,own){
 const tBoard=(items,own)=>items.length?tDays(items).map(([d,a])=>`<section class="tp-day"><h3>${esc(cDay(d))}</h3><ol class="tp-l">${a.map(i=>tItem(i,own)).join("")}</ol></section>`).join(""):`<div class="empty">${own?t3("Proqram boşdur. Aşağıdan ilk addımı əlavə edin: məsələn, hava limanından qarşılama.","This plan is empty. Add the first step below, for example an airport pickup.","Программа пуста. Добавьте первый шаг ниже, например встречу в аэропорту."):t3("Proqram hələ hazırlanır.","The plan is still being prepared.","Программа ещё готовится.")}</div>`;
 const tSum=items=>{const n=k=>items.filter(i=>i.status===k).length,a=items.filter(i=>i.status!=="cancelled").length;return a?t3(`${a} addım · ${n("confirmed")+n("live")+n("done")} təsdiqlənib`,`${a} steps · ${n("confirmed")+n("live")+n("done")} confirmed`,`Шагов: ${a} · подтверждено: ${n("confirmed")+n("live")+n("done")}`):""};
 
+function guestBox(t){const G=t.guests||[];
+ return `<section class="box tp-gbox"><details ${G.length?"open":""}><summary><b>${t3("Qonaqlar","Guests","Гости")}${G.length?` (${G.length})`:""}</b></summary>
+ <p class="mut" style="margin:6px 0 10px;font-size:14px">${t3("Qrup fərqli reyslərlə gəlirsə, hər qonağı (və ya ailəni) əlavə edin. Transfer əlavə edəndə kimin üçün olduğunu seçəcəksiniz.","If the group arrives on different flights, add each guest (or family). When adding a transfer you choose who it is for.","Если группа летит разными рейсами, добавьте каждого гостя (или семью). При добавлении трансфера выберите, для кого он.")}</p>
+ ${G.length?`<ul class="tp-gl">${G.map(g=>`<li><span><b>${esc(g.name)}</b><span class="mut">${g.phone?esc(g.phone)+" · ":""}${+g.pax} ${t3("nəfər","pax","чел.")}</span></span><button type="button" class="linkb" data-gdel="${esc(g.id)}">${t3("Sil","Remove","Удалить")}</button></li>`).join("")}</ul>`:""}
+ <form id="fGuest" class="tp-gform"><input name="name" required maxlength="80" placeholder="${t3("Ad, soyad","Full name","Имя, фамилия")}" aria-label="${t3("Ad, soyad","Full name","Имя, фамилия")}"><input name="phone" type="tel" maxlength="25" placeholder="+994…" aria-label="${t3("Telefon","Phone","Телефон")}"><input name="pax" type="number" min="1" max="60" value="1" aria-label="${t3("Nəfər","People","Человек")}"><button class="btn sec">+ ${t3("Əlavə et","Add","Добавить")}</button></form></details></section>`}
 function trips(){
  if(S.tripId)return tripEdit();
  const L=S.trips;if(!L)return cSeg()+`<p class="note">${t3("Yüklənir…","Loading…","Загрузка…")}</p>`;
@@ -1032,6 +1042,7 @@ function tripEdit(){
   <div class="acts"><button class="btn">${t3("Yadda saxla","Save","Сохранить")}</button><button type="button" class="btn ghost" id="teCancel">${t3("Ləğv et","Cancel","Отмена")}</button></div></form></section>`:`<p style="margin:10px 0 0"><button class="btn sec" id="tripEditT" type="button">${t3("Proqramın məlumatını dəyiş","Edit plan details","Изменить данные программы")}</button></p>`}
  <section class="box tp-share"><b>${t3("Paylaşma linki","Share link","Ссылка для доступа")}</b><p class="mut">${t3("Qonağa, bələdçiyə, otelə göndərin. Giriş tələb etmir, telefon nömrələri gizlidir.","Send it to the guest, guide or hotel. No sign-in needed; phone numbers stay hidden.","Отправьте гостю, гиду или отелю. Вход не нужен, номера телефонов скрыты.")}</p>
   <div class="tp-url"><input readonly value="${esc(u)}" aria-label="Link"><button class="btn sec" id="tripCopy" data-u="${esc(u)}">${t3("Kopyala","Copy","Копировать")}</button><a class="btn sec" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a><a class="btn sec" href="${esc(u)}" target="_blank" rel="noopener">${t3("Bax","Open","Открыть")}</a></div></section>
+ ${guestBox(t)}
  <div class="tp-board">${tBoard(t.items,true)}</div>
  <section class="box" style="margin-top:12px"><h3 style="margin:0 0 8px">+ ${t3("Addım əlavə et","Add a step","Добавить шаг")}</h3><form id="fItem" class="reqf tp-f ttf" data-k="${k}" data-tt="arr">
   <label class="full">${t3("Nə?","What?","Что?")}<select name="kind" data-tkind>${Object.keys(TK).map(x=>`<option value="${x}" ${x===k?"selected":""}>${tk(x)}</option>`).join("")}</select></label>
@@ -1045,6 +1056,7 @@ function tripEdit(){
   <label class="full"><span class="ox k-air">${t3("Otel / ünvan","Hotel / address","Отель / адрес")}</span><span class="ox k-ch">${t3("Götürmə ünvanı","Pickup address","Адрес подачи")}</span><span class="on">${t3("Yer","Place","Место")}</span><input name="address" maxlength="140" value="${esc(d.address||"")}"></label>
   <label class="full ox k-ch"><span class="k-city">${t3("Haraya","Destination","Куда")}</span><span class="k-hour">${t3("Marşrut (könüllü)","Route (optional)","Маршрут (необяз.)")}</span><input name="dest" maxlength="160" placeholder="${t3("Qobustan, palçıq vulkanları","Gobustan, mud volcanoes","Гобустан, грязевые вулканы")}"></label>
   <label class="on">${t3("Əlaqə (könüllü)","Contact (optional)","Контакт (необяз.)")}<input name="contact" maxlength="80" placeholder="${t3("Bələdçi Aysel, +994…","Guide Aysel, +994…","Гид Айсель, +994…")}"></label>
+  ${(t.guests||[]).length?`<label class="ox full">${t3("Kim üçün","For whom","Для кого")}<select name="guest"><option value="">${esc(t.guest_name||t3("Əsas qonaq","Main guest","Основной гость"))} (${t3("əsas","main","основной")})</option>${t.guests.map(g=>`<option value="${esc(g.id)}">${esc(g.name)} · ${+g.pax} ${t3("nəfər","pax","чел.")}</option>`).join("")}</select></label>`:""}
   <label class="ox">${t3("Qonağın telefonu","Guest phone","Телефон гостя")}<input name="phone" type="tel" maxlength="25" value="${esc(t.guest_phone||"")}" placeholder="+994…"></label>
   <label class="ox">${t3("Nəfər","Passengers","Пассажиры")}<input name="pax" type="number" min="1" max="60" value="${esc(t.pax||1)}"></label>
   <label class="full">${t3("Qeyd","Note","Заметка")}<textarea name="details" maxlength="300"></textarea></label>
@@ -1056,6 +1068,8 @@ $("#main").addEventListener("click",async e=>{
  const g=s=>e.target.closest(s);let b;
  if(b=g("[data-ctab]")){S.role=b.dataset.ctab;if(S.role==="trips"&&!S.tripId)await loadTrips();if(S.role==="orders")await loadMine();render();window.scrollTo(0,0);return}
  if(b=g("[data-trip]")){S.tripId=b.dataset.trip;S.trip=null;render();await loadTrip(S.tripId);render();window.scrollTo(0,0);return}
+ if(b=g("[data-gdel]")){if(!b.dataset.sure){b.dataset.sure=1;b.textContent=t3("Əminsiniz?","Sure?","Уверены?");return}b.disabled=true;
+  const {error}=await sb.rpc("delete_trip_guest",{p_id:b.dataset.gdel});if(error)toast(error.message);await loadTrip(S.tripId);render();return}
  if(g("#bEdit")){S.bEdit=true;render();return}
  if(g("#bCancel")){S.bEdit=false;render();return}
  if(g("#bNoLogo")){const f=$("#fBrand");f.logo.value="";f.querySelector(".tp-blogo .bmark").outerHTML=bMark({name:f.name.value});g("#bNoLogo").remove();return}
@@ -1080,6 +1094,9 @@ $("#main").addEventListener("change",async e=>{if(e.target.id==="bLogo"){const f
  if(e.target.matches("[data-tkind]")){e.target.form.dataset.k=e.target.value;S.tKind=e.target.value;return}if(e.target.matches("[data-ttset]")){e.target.form.dataset.tt=e.target.value;return}const s=e.target.closest("[data-tist]");if(!s)return;s.disabled=true;
  const {error}=await sb.rpc("set_trip_item",{p_item:s.dataset.tist,p_status:s.value});if(error)toast(error.message);await loadTrip(S.tripId);render()});
 $("#main").addEventListener("submit",async e=>{const f=e.target;
+ if(f.id==="fGuest"){e.preventDefault();const o=Object.fromEntries(new FormData(f)),bt=f.querySelector("button");bt.disabled=true;
+  const {error}=await sb.rpc("add_trip_guest",{p_trip:S.tripId,p:{...o,pax:+o.pax||1}});bt.disabled=false;if(error){toast(error.message);return}
+  f.reset();document.activeElement?.blur?.();await loadTrip(S.tripId);render();toast(t3("Qonaq əlavə olundu","Guest added","Гость добавлен"));return}
  if(f.id==="fBrand"){e.preventDefault();const o=Object.fromEntries(new FormData(f)),bt=f.querySelector(".acts button");bt.disabled=true;
   const {error}=await sb.rpc("set_brand",{p:o});bt.disabled=false;if(error){toast(error.message);return}
   S.bEdit=false;await loadBrand();render();toast(t3("Yadda saxlanıldı","Saved","Сохранено"));return}
@@ -1120,7 +1137,7 @@ async function tripPage(code){
 const demoBar=()=>`<div class="demobar"><div><b>Demo rejimi.</b> Bunlar nümunə məlumatlardır: transfer əlavə edin, sürücü təyin edin, «Sürücü» bölməsində düymələri basın. Dəyişikliklər yalnız sizdə qalır.</div><div class="rq-acts" style="margin:0"><button class="btn sec" id="demoTrip" type="button">Səyahət proqramı nümunəsi</button><button class="btn" type="button" data-democo>Şirkətimi qoş</button></div></div>`;
 function demoTrip(){const d=n=>shiftDate(todayStr(),n),n=nowMin();
  return {brand:{name:"Kaspi Travel",logo:"",phone:"+994500000000"},title:"Müller ailəsi, Bakı səfəri",guest_name:"Hans",pax:4,org:"Kaspi Travel (nümunə)",note:"Bələdçi: Aysel. Görüş yeri hər gün otelin lobbisi.",items:[
-  {id:"1",kind:"transfer",day:d(0),time:hm(n+35),status:"live",t_type:"arr",place:"Hilton Baku",flight:"LH 1234",pax:4,est:hm(n+50),flight_status:"gecikir",company:"Demo Transfer",driver:"Rəşad",car:"Mercedes V-Class",plate:"10-AB-123",transfer_status:"enroute"},
+  {id:"1",kind:"transfer",guest:"Hans",day:d(0),time:hm(n+35),status:"live",t_type:"arr",place:"Hilton Baku",flight:"LH 1234",pax:4,est:hm(n+50),flight_status:"gecikir",company:"Demo Transfer",driver:"Rəşad",car:"Mercedes V-Class",plate:"10-AB-123",transfer_status:"enroute"},
   {id:"2",kind:"hotel",day:d(0),time:"16:00",title:"Hilton Baku",place:"Azadlıq pr. 1",details:"2 otaq, səhər yeməyi daxil",status:"confirmed"},
   {id:"3b",kind:"transfer",day:d(1),time:"09:30",status:"confirmed",t_type:"hour",place:"Hilton Baku",hours:6,dest:"Qobustan, palçıq vulkanları",pax:4,company:"Demo Transfer",driver:"Kamran",car:"Hyundai H1",plate:"77-CC-789",transfer_status:"new"},
   {id:"3",kind:"tour",day:d(1),time:"10:00",title:"Qobustan və palçıq vulkanları",place:"Görüş: otelin lobbisi",contact:"Bələdçi Aysel",status:"confirmed"},
