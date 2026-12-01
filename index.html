@@ -610,7 +610,7 @@ function render(){
  if(S.mode==="pending"||S.mode==="blocked"){m.innerHTML=waitView();return}
  const hadQ=document.activeElement&&document.activeElement.id==="q",qPos=hadQ?document.activeElement.selectionStart:0;
  const banner=S.demo?demoBar():S.mode==="local"?`<p class="note"><b>Sınaq rejimi:</b> Supabase ayarları doldurulmayıb, dəyişikliklər yalnız bu səhifədə qalır və yeniləyəndə silinir.</p>`:S.stale?`<p class="note">Məlumat köhnə ola bilər, bağlantı bərpa olunur…</p>`:"";
- const keep=[...m.querySelectorAll("form#fReq,form#fCo,form#fTrip,form#fItem,form.offer")].map(f=>({k:f.id?"#"+f.id:`form.offer[data-req="${f.dataset.req}"]`,v:[...f.elements].filter(x=>x.name).map(x=>[x.name,x.value]),open:f.closest("details")?.open}));
+ const keep=[...m.querySelectorAll("form#fReq,form#fCo,form#fTrip,form#fItem,form#fItemEdit,form#fTripEdit,form.offer")].map(f=>({k:f.id?"#"+f.id:`form.offer[data-req="${f.dataset.req}"]`,v:[...f.elements].filter(x=>x.name).map(x=>[x.name,x.value]),open:f.closest("details")?.open}));
  m.innerHTML=banner+(!S.demo&&["coord","market","orders","trips","driver"].includes(S.role)?installBar()+notifBar():"")+({coord,driver,fleet,cust,admin,orders,market,report,trips}[S.role]||coord)();
  keep.forEach(s=>{const f=m.querySelector(s.k);if(!f)return;s.v.forEach(([n,v])=>{if(f.elements[n])f.elements[n].value=v});const d=f.closest("details");if(d&&s.open!=null)d.open=s.open});
  const mk=S.market?S.market.filter(x=>x.state==="open"&&(!x.my_offer||x.my_offer.status==="withdrawn")).length:0;$("#mktN").textContent=mk||"";
@@ -969,8 +969,17 @@ function tItem(i,own){
   if(i.track_code&&["confirmed","live"].includes(st))acts+=`<button class="btn ${st==="live"?"":"sec"}" data-track="${esc(i.track_code)}">${t3("Canlı izlə","Track live","Отследить")}</button>`;
   if(own&&i.company_phone){const tel=String(i.company_phone).replace(/[^\d+]/g,"");if(tel)acts+=`<a class="btn ghost" href="tel:${esc(tel)}">${t3("Şirkətə zəng","Call company","Позвонить")}</a>`}}
  else{sub=`${i.place?`<div class="tp-s">${esc(i.place)}</div>`:""}${i.details?`<div class="tp-s">${esc(i.details)}</div>`:""}${i.contact?`<div class="tp-s">${t3("Əlaqə","Contact","Контакт")}: ${esc(i.contact)}</div>`:""}`;
+  if(own)acts+=`<button class="btn sec" data-tiedit="${esc(i.id)}">${t3("Dəyiş","Edit","Изменить")}</button>`;
   if(own)acts+=`<select data-tist="${esc(i.id)}" aria-label="${t3("Vəziyyət","Status","Статус")}">${["planned","confirmed","done","cancelled"].map(k=>`<option value="${k}" ${k===st?"selected":""}>${ts(k)}</option>`).join("")}</select>`}
  if(own&&!(tr&&st!=="planned"&&st!=="cancelled"))acts+=`<button class="btn ghost" data-tidel="${esc(i.id)}">${t3("Sil","Remove","Удалить")}</button>`;
+ if(own&&!tr&&S.tEdit===i.id)return `<li class="tp-it k-${i.kind} s-${st}"><span class="tp-ic">${tIco(i.kind)}</span><div class="tp-b"><form id="fItemEdit" class="reqf" data-id="${esc(i.id)}">
+  <label class="full">${t3("Adı","Name","Название")}<input name="title" required maxlength="100" value="${esc(i.title)}"></label>
+  <label>${t3("Tarix","Date","Дата")}<input type="date" name="date" required value="${esc(i.day)}"></label>
+  <label>${t3("Vaxt","Time","Время")}<input type="time" name="sched" value="${esc(i.time||"")}"></label>
+  <label class="full">${t3("Yer","Place","Место")}<input name="place" maxlength="140" value="${esc(i.place||"")}"></label>
+  <label class="full">${t3("Əlaqə","Contact","Контакт")}<input name="contact" maxlength="80" value="${esc(i.contact||"")}"></label>
+  <label class="full">${t3("Qeyd","Note","Заметка")}<textarea name="details" maxlength="500">${esc(i.details||"")}</textarea></label>
+  <div class="acts"><button class="btn">${t3("Yadda saxla","Save","Сохранить")}</button><button type="button" class="btn ghost" id="tiCancel">${t3("Ləğv et","Cancel","Отмена")}</button></div></form></div></li>`;
  return `<li class="tp-it k-${i.kind} s-${st}"><span class="tp-ic">${tIco(i.kind)}</span><div class="tp-b"><div class="tp-h"><span class="tp-t">${esc(i.time||"")}</span><b>${esc(tr?i.t_type==="arr"?t3("Hava limanından qarşılama","Airport pickup","Встреча в аэропорту"):i.t_type==="dep"?t3("Hava limanına aparma","Airport drop-off","Трансфер в аэропорт"):i.t_type==="city"?t3("Şəhərdaxili maşın","City ride","Поездка по городу"):t3("Saatlıq maşın","Car by the hour","Машина на часы"):i.title)}</b><span class="tp-k">${tk(i.kind)}</span><span class="tp-st">${ts(st)}</span></div>${sub}${acts?`<div class="rq-acts">${acts}</div>`:""}</div></li>`}
 const tBoard=(items,own)=>items.length?tDays(items).map(([d,a])=>`<section class="tp-day"><h3>${esc(cDay(d))}</h3><ol class="tp-l">${a.map(i=>tItem(i,own)).join("")}</ol></section>`).join(""):`<div class="empty">${own?t3("Proqram boşdur. Aşağıdan ilk addımı əlavə edin: məsələn, hava limanından qarşılama.","This plan is empty. Add the first step below, for example an airport pickup.","Программа пуста. Добавьте первый шаг ниже, например встречу в аэропорту."):t3("Proqram hələ hazırlanır.","The plan is still being prepared.","Программа ещё готовится.")}</div>`;
 const tSum=items=>{const n=k=>items.filter(i=>i.status===k).length,a=items.filter(i=>i.status!=="cancelled").length;return a?t3(`${a} addım · ${n("confirmed")+n("live")+n("done")} təsdiqlənib`,`${a} steps · ${n("confirmed")+n("live")+n("done")} confirmed`,`Шагов: ${a} · подтверждено: ${n("confirmed")+n("live")+n("done")}`):""};
@@ -997,6 +1006,14 @@ function tripEdit(){
  return `${langBar(tlang())}<p style="margin:0 0 10px"><button class="linkb" id="tripBack">← ${t3("Bütün proqramlar","All plans","Все программы")}</button></p>
  <section class="hero"><p class="hi">${esc(t.org||t3("Səyahət proqramı","Trip plan","Программа поездки"))}</p><h1>${esc(t.title)}</h1>
   <p class="lead">${[t.guest_name&&esc(t.guest_name),+t.pax>1&&(+t.pax)+" "+t3("nəfər","people","чел."),tSum(t.items)].filter(Boolean).join(" · ")}</p>${t.note?`<p class="lead" style="margin-top:6px">${esc(t.note)}</p>`:""}</section>
+ ${S.tEditTrip?`<section class="box" style="margin-top:12px"><form id="fTripEdit" class="reqf">
+  <label class="full">${t3("Proqramın adı","Plan name","Название программы")}<input name="title" required maxlength="80" value="${esc(t.title)}"></label>
+  <label>${t3("Qonaq (ad, soyad)","Guest (full name)","Гость (имя, фамилия)")}<input name="guest_name" maxlength="80" value="${esc(t.guest_name||"")}"></label>
+  <label>${t3("Qonağın telefonu","Guest phone","Телефон гостя")}<input name="guest_phone" type="tel" maxlength="25" value="${esc(t.guest_phone||"")}"></label>
+  <label>${t3("Nəfər","People","Человек")}<input name="pax" type="number" min="1" max="200" value="${esc(t.pax||1)}"></label>
+  <label>${t3("Təşkilat","Organisation","Организация")}<input name="org" maxlength="80" value="${esc(t.org||"")}"></label>
+  <label class="full">${t3("Qeyd","Note","Заметка")}<textarea name="note" maxlength="500">${esc(t.note||"")}</textarea></label>
+  <div class="acts"><button class="btn">${t3("Yadda saxla","Save","Сохранить")}</button><button type="button" class="btn ghost" id="teCancel">${t3("Ləğv et","Cancel","Отмена")}</button></div></form></section>`:`<p style="margin:10px 0 0"><button class="btn sec" id="tripEditT" type="button">${t3("Proqramın məlumatını dəyiş","Edit plan details","Изменить данные программы")}</button></p>`}
  <section class="box tp-share"><b>${t3("Paylaşma linki","Share link","Ссылка для доступа")}</b><p class="mut">${t3("Qonağa, bələdçiyə, otelə göndərin. Giriş tələb etmir, telefon nömrələri gizlidir.","Send it to the guest, guide or hotel. No sign-in needed; phone numbers stay hidden.","Отправьте гостю, гиду или отелю. Вход не нужен, номера телефонов скрыты.")}</p>
   <div class="tp-url"><input readonly value="${esc(u)}" aria-label="Link"><button class="btn sec" id="tripCopy" data-u="${esc(u)}">${t3("Kopyala","Copy","Копировать")}</button><a class="btn sec" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a><a class="btn sec" href="${esc(u)}" target="_blank" rel="noopener">${t3("Bax","Open","Открыть")}</a></div></section>
  <div class="tp-board">${tBoard(t.items,true)}</div>
@@ -1023,7 +1040,11 @@ $("#main").addEventListener("click",async e=>{
  const g=s=>e.target.closest(s);let b;
  if(b=g("[data-ctab]")){S.role=b.dataset.ctab;if(S.role==="trips"&&!S.tripId)await loadTrips();if(S.role==="orders")await loadMine();render();window.scrollTo(0,0);return}
  if(b=g("[data-trip]")){S.tripId=b.dataset.trip;S.trip=null;render();await loadTrip(S.tripId);render();window.scrollTo(0,0);return}
- if(g("#tripBack")){S.tripId=null;S.trip=null;render();await loadTrips();render();return}
+ if(b=g("[data-tiedit]")){S.tEdit=b.dataset.tiedit;render();return}
+ if(g("#tiCancel")){S.tEdit=null;render();return}
+ if(g("#tripEditT")){S.tEditTrip=true;render();return}
+ if(g("#teCancel")){S.tEditTrip=false;render();return}
+ if(g("#tripBack")){S.tEdit=null;S.tEditTrip=false;S.tripId=null;S.trip=null;render();await loadTrips();render();return}
  if(b=g("#tripCopy")){const u=b.dataset.u;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast(t3("Link kopyalandı","Link copied","Ссылка скопирована")),()=>prompt("Link:",u));return}
  if(b=g("[data-tidel]")){if(!b.dataset.sure){b.dataset.sure=1;b.textContent=t3("Əminsiniz?","Sure?","Уверены?");return}b.disabled=true;
   const {error}=await sb.rpc("delete_trip_item",{p_item:b.dataset.tidel});if(error)toast(error.message);await loadTrip(S.tripId);render();return}
@@ -1032,7 +1053,12 @@ $("#main").addEventListener("click",async e=>{
 });
 $("#main").addEventListener("change",async e=>{if(e.target.matches("[data-tkind]")){e.target.form.dataset.k=e.target.value;S.tKind=e.target.value;return}if(e.target.matches("[data-ttset]")){e.target.form.dataset.tt=e.target.value;return}const s=e.target.closest("[data-tist]");if(!s)return;s.disabled=true;
  const {error}=await sb.rpc("set_trip_item",{p_item:s.dataset.tist,p_status:s.value});if(error)toast(error.message);await loadTrip(S.tripId);render()});
-$("#main").addEventListener("submit",async e=>{const f=e.target;if(f.id!=="fTrip"&&f.id!=="fItem")return;e.preventDefault();
+$("#main").addEventListener("submit",async e=>{const f=e.target;
+ if(f.id==="fItemEdit"||f.id==="fTripEdit"){e.preventDefault();const o=Object.fromEntries(new FormData(f)),bt=f.querySelector(".acts button");bt.disabled=true;
+  const {error}=f.id==="fItemEdit"?await sb.rpc("update_trip_item",{p_item:f.dataset.id,p:o}):await sb.rpc("update_trip",{p_id:S.tripId,p:{...o,pax:+o.pax||1}});
+  bt.disabled=false;if(error){toast(error.message);return}
+  if(f.id==="fItemEdit")S.tEdit=null;else S.tEditTrip=false;document.activeElement?.blur?.();await loadTrip(S.tripId);render();toast(t3("Yadda saxlanıldı","Saved","Сохранено"));return}
+ if(f.id!=="fTrip"&&f.id!=="fItem")return;e.preventDefault();
  const o=Object.fromEntries(new FormData(f)),bt=f.querySelector(".acts button");bt.disabled=true;
  if(f.id==="fTrip"){const {data:id,error}=await sb.rpc("create_trip",{p:{...o,pax:+o.pax||1}});bt.disabled=false;if(error){toast(error.message);return}
   S.tripId=id;S.trip=null;await loadTrip(id);render();window.scrollTo(0,0);toast(t3("Proqram yaradıldı. İndi addımları əlavə edin.","Plan created. Now add the steps.","Программа создана. Теперь добавьте шаги."));return}
