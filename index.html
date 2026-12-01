@@ -456,6 +456,12 @@ input,select,textarea,.tools input[type=search]{border-radius:12px}
 .ttf[data-tt="city"] .k-air,.ttf[data-tt="hour"] .k-air{display:none}
 .ttf:not([data-tt="city"]) .k-city,.ttf:not([data-tt="hour"]) .k-hour{display:none}
 .ttf[data-tt="arr"] .k-ch,.ttf[data-tt="dep"] .k-ch{display:none}
+.bmark{width:44px;height:44px;border-radius:12px;object-fit:contain;background:#fff;border:1px solid var(--line);flex:none}
+.bini{display:grid;place-items:center;background:var(--indigo);color:#fff;font-weight:800;border:0}
+.tp-bbox{padding:14px 16px;margin-top:12px}.tp-bhead{display:flex;align-items:center;gap:12px}.tp-bhead>div{flex:1;display:grid}.tp-bhead .btn{width:auto;padding:0 16px}
+.tp-blogo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px}.tp-blogo input[type=file]{flex:1;min-width:0}
+.tp-brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin:0 0 12px;box-shadow:var(--sh)}
+.tp-brand b{flex:1;font-size:17px}.tp-brand .btn{width:auto;padding:0 14px;min-height:40px;text-decoration:none;display:inline-flex;align-items:center}
 </style>
 </head>
 <body>
@@ -610,7 +616,7 @@ function render(){
  if(S.mode==="pending"||S.mode==="blocked"){m.innerHTML=waitView();return}
  const hadQ=document.activeElement&&document.activeElement.id==="q",qPos=hadQ?document.activeElement.selectionStart:0;
  const banner=S.demo?demoBar():S.mode==="local"?`<p class="note"><b>Sınaq rejimi:</b> Supabase ayarları doldurulmayıb, dəyişikliklər yalnız bu səhifədə qalır və yeniləyəndə silinir.</p>`:S.stale?`<p class="note">Məlumat köhnə ola bilər, bağlantı bərpa olunur…</p>`:"";
- const keep=[...m.querySelectorAll("form#fReq,form#fCo,form#fTrip,form#fItem,form#fItemEdit,form#fTripEdit,form.offer")].map(f=>({k:f.id?"#"+f.id:`form.offer[data-req="${f.dataset.req}"]`,v:[...f.elements].filter(x=>x.name).map(x=>[x.name,x.value]),open:f.closest("details")?.open}));
+ const keep=[...m.querySelectorAll("form#fReq,form#fCo,form#fTrip,form#fItem,form#fItemEdit,form#fTripEdit,form#fBrand,form.offer")].map(f=>({k:f.id?"#"+f.id:`form.offer[data-req="${f.dataset.req}"]`,v:[...f.elements].filter(x=>x.name).map(x=>[x.name,x.value]),open:f.closest("details")?.open}));
  m.innerHTML=banner+(!S.demo&&["coord","market","orders","trips","driver"].includes(S.role)?installBar()+notifBar():"")+({coord,driver,fleet,cust,admin,orders,market,report,trips}[S.role]||coord)();
  keep.forEach(s=>{const f=m.querySelector(s.k);if(!f)return;s.v.forEach(([n,v])=>{if(f.elements[n])f.elements[n].value=v});const d=f.closest("details");if(d&&s.open!=null)d.open=s.open});
  const mk=S.market?S.market.filter(x=>x.state==="open"&&(!x.my_offer||x.my_offer.status==="withdrawn")).length:0;$("#mktN").textContent=mk||"";
@@ -952,7 +958,17 @@ const tk=k=>t3(...(TK[k]||TK.note)),ts=k=>t3(...(TS[k]||TS.planned));
 const tripUrl=c=>location.origin+location.pathname+"#p="+c;
 const tDays=a=>{const m=new Map();a.forEach(i=>{if(!m.has(i.day))m.set(i.day,[]);m.get(i.day).push(i)});return [...m]};
 const tRange=t=>t.first_day?(t.first_day===t.last_day?cDay(t.first_day):cDay(t.first_day)+" – "+cDay(t.last_day)):t3("Hələ addım yoxdur","No steps yet","Шагов пока нет");
-async function loadTrips(){const {data,error}=await sb.rpc("my_trips");if(error){toast(t3("Proqramlar yüklənmədi","Could not load trips","Не удалось загрузить программы"));return}S.trips=data||[]}
+async function loadBrand(){const {data}=await sb.rpc("my_brand");S.brand=data||{}}
+const bInit=n=>String(n||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]||"").join("").toUpperCase()||"?";
+const bMark=(B,cls="")=>B&&B.logo?`<img class="bmark ${cls}" src="${esc(B.logo)}" alt="">`:`<span class="bmark bini ${cls}" aria-hidden="true">${esc(bInit(B&&B.name))}</span>`;
+function brandBox(){const B=S.brand||{},has=B.name||B.logo;
+ if(has&&!S.bEdit)return `<section class="box tp-bbox"><div class="tp-bhead">${bMark(B)}<div><b>${esc(B.name||"")}</b>${B.phone?`<span class="mut">${esc(B.phone)}</span>`:""}</div><button class="btn sec" id="bEdit" type="button">${t3("Dəyiş","Edit","Изменить")}</button></div><p class="mut" style="margin:8px 0 0;font-size:14px">${t3("Qonaqlar paylaşma linkində bu adı və loqonu görür.","Guests see this name and logo on your share links.","Гости видят это название и логотип в ваших ссылках.")}</p></section>`;
+ return `<section class="box tp-bbox"><b>${t3("Agentliyinizin görünüşü","Your brand on share links","Ваш бренд в ссылках")}</b><p class="mut" style="margin:4px 0 10px;font-size:14px">${t3("Qonaq linkdə Arrivo-nu yox, sizin adınızı, loqonuzu və nömrənizi görsün.","Guests see your name, logo and number on the link, not Arrivo's.","Гости увидят ваше название, логотип и номер, а не Arrivo.")}</p>
+ <form id="fBrand" class="reqf"><label>${t3("Ad","Name","Название")}<input name="name" maxlength="80" value="${esc(B.name||"")}" placeholder="Kaspi Travel"></label>
+ <label>${t3("Qonaqlar üçün nömrə (WhatsApp)","Number for guests (WhatsApp)","Номер для гостей (WhatsApp)")}<input name="phone" type="tel" maxlength="25" value="${esc(B.phone||"")}" placeholder="+994…"></label>
+ <label class="full">${t3("Loqo (PNG, JPG)","Logo (PNG, JPG)","Логотип (PNG, JPG)")}<span class="tp-blogo">${bMark({...B,logo:B.logo},"")}<input type="file" id="bLogo" accept="image/png,image/jpeg,image/webp">${B.logo?`<button type="button" class="linkb" id="bNoLogo">${t3("Loqonu sil","Remove logo","Удалить логотип")}</button>`:""}</span><input type="hidden" name="logo" value="${esc(B.logo||"")}"></label>
+ <div class="acts"><button class="btn">${t3("Yadda saxla","Save","Сохранить")}</button>${has?`<button type="button" class="btn ghost" id="bCancel">${t3("Ləğv et","Cancel","Отмена")}</button>`:""}</div></form></section>`}
+async function loadTrips(){if(!S.brand)loadBrand().then(()=>{if(S.role==="trips"&&!S.tripId&&!busyForm())render()});const {data,error}=await sb.rpc("my_trips");if(error){toast(t3("Proqramlar yüklənmədi","Could not load trips","Не удалось загрузить программы"));return}S.trips=data||[]}
 async function loadTrip(id){const {data,error}=await sb.rpc("trip_get",{p_id:id});if(error){toast(error.message);S.tripId=null;S.trip=null;return}S.trip=data}
 const cSeg=()=>`<div class="cseg" role="tablist">${[["orders",t3("Transferlərim","My transfers","Мои трансферы")],["trips",t3("Səyahət proqramları","Trip plans","Программы поездок")]].map(([k,v])=>`<button type="button" role="tab" data-ctab="${k}" aria-selected="${S.role===k}">${v}</button>`).join("")}</div>`;
 
@@ -989,7 +1005,7 @@ function trips(){
  const L=S.trips;if(!L)return cSeg()+`<p class="note">${t3("Yüklənir…","Loading…","Загрузка…")}</p>`;
  return `${langBar(tlang())}${cSeg()}<section class="hero"><p class="hi">${t3("Səyahət proqramı","Trip plan","Программа поездки")}</p><h1>${t3("Qonağın bütün səfəri bir yerdə","Your guest's whole trip in one place","Вся поездка гостя в одном месте")}</h1>
  <p class="lead">${t3("Hava limanı, otel, turlar, tədbir və geri dönüş. Bir link göndərin: qonaq, bələdçi, otel və transfer şirkəti eyni planı və sürücünün harada olduğunu canlı görsün.","Airport, hotel, tours, events and the way back. Share one link so the guest, guide, hotel and transfer company see the same plan and where the driver is, live.","Аэропорт, отель, туры, мероприятия и обратный путь. Отправьте одну ссылку — гость, гид, отель и трансферная компания видят один план и где сейчас водитель.")}</p></section>
- ${L.length?`<section class="grp"><h2>${t3("Proqramlarım","My plans","Мои программы")}<span>${L.length}</span></h2>${L.map(t=>`<button class="box tp-card" data-trip="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(tRange(t))}${t.guest_name?" · "+esc(t.guest_name):""}${+t.pax>1?" · "+(+t.pax)+" "+t3("nəfər","people","чел."):""}</span><span class="mut">${+t.items} ${t3("addım","steps","шагов")}${t.org?" · "+esc(t.org):""}</span></button>`).join("")}</section>`:""}
+ ${brandBox()} ${L.length?`<section class="grp"><h2>${t3("Proqramlarım","My plans","Мои программы")}<span>${L.length}</span></h2>${L.map(t=>`<button class="box tp-card" data-trip="${esc(t.id)}"><b>${esc(t.title)}</b><span>${esc(tRange(t))}${t.guest_name?" · "+esc(t.guest_name):""}${+t.pax>1?" · "+(+t.pax)+" "+t3("nəfər","people","чел."):""}</span><span class="mut">${+t.items} ${t3("addım","steps","шагов")}${t.org?" · "+esc(t.org):""}</span></button>`).join("")}</section>`:""}
  <section class="box" style="margin-top:12px"><details ${L.length?"":"open"}><summary>+ ${t3("Yeni proqram","New plan","Новая программа")}</summary><form id="fTrip" class="reqf">
   <label class="full">${t3("Proqramın adı","Plan name","Название программы")}<input name="title" required maxlength="80" placeholder="${t3("Məs. Müller ailəsi, 3–7 dekabr","e.g. Müller family, 3–7 Dec","Напр. семья Мюллер, 3–7 декабря")}"></label>
   <label>${t3("Qonaq (ad, soyad)","Guest (full name)","Гость (имя, фамилия)")}<input name="guest_name" maxlength="80"></label>
@@ -1040,6 +1056,9 @@ $("#main").addEventListener("click",async e=>{
  const g=s=>e.target.closest(s);let b;
  if(b=g("[data-ctab]")){S.role=b.dataset.ctab;if(S.role==="trips"&&!S.tripId)await loadTrips();if(S.role==="orders")await loadMine();render();window.scrollTo(0,0);return}
  if(b=g("[data-trip]")){S.tripId=b.dataset.trip;S.trip=null;render();await loadTrip(S.tripId);render();window.scrollTo(0,0);return}
+ if(g("#bEdit")){S.bEdit=true;render();return}
+ if(g("#bCancel")){S.bEdit=false;render();return}
+ if(g("#bNoLogo")){const f=$("#fBrand");f.logo.value="";f.querySelector(".tp-blogo .bmark").outerHTML=bMark({name:f.name.value});g("#bNoLogo").remove();return}
  if(b=g("[data-tiedit]")){S.tEdit=b.dataset.tiedit;render();return}
  if(g("#tiCancel")){S.tEdit=null;render();return}
  if(g("#tripEditT")){S.tEditTrip=true;render();return}
@@ -1051,9 +1070,19 @@ $("#main").addEventListener("click",async e=>{
  if(b=g("#tripDel")){if(!b.dataset.sure){b.dataset.sure=1;b.textContent=t3("Proqram və açıq transfer sifarişləri silinəcək. Yenə basın","The plan and its open transfer orders will be removed. Tap again","Программа и открытые заказы будут удалены. Нажмите ещё раз");return}b.disabled=true;
   const {error}=await sb.rpc("delete_trip",{p_id:S.tripId});if(error){toast(error.message);b.disabled=false;return}S.tripId=null;S.trip=null;await loadTrips();render();toast(t3("Proqram silindi","Plan deleted","Программа удалена"));return}
 });
-$("#main").addEventListener("change",async e=>{if(e.target.matches("[data-tkind]")){e.target.form.dataset.k=e.target.value;S.tKind=e.target.value;return}if(e.target.matches("[data-ttset]")){e.target.form.dataset.tt=e.target.value;return}const s=e.target.closest("[data-tist]");if(!s)return;s.disabled=true;
+$("#main").addEventListener("change",async e=>{if(e.target.id==="bLogo"){const fl=e.target.files&&e.target.files[0];if(!fl)return;
+  try{const url=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(fl)});
+   const im=await new Promise((ok,no)=>{const x=new Image();x.onload=()=>ok(x);x.onerror=no;x.src=url});
+   const k=Math.min(1,256/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+   let d=c.toDataURL("image/png");if(d.length>190000)d=c.toDataURL("image/webp",.85);if(d.length>190000||!/^data:image\/(png|webp|jpeg)/.test(d))d=c.toDataURL("image/jpeg",.8);
+   const f=e.target.form;f.logo.value=d;f.querySelector(".tp-blogo .bmark").outerHTML=bMark({logo:d});}
+  catch(err){toast(t3("Şəkli oxumaq olmadı","Could not read the image","Не удалось прочитать изображение"))}return}
+ if(e.target.matches("[data-tkind]")){e.target.form.dataset.k=e.target.value;S.tKind=e.target.value;return}if(e.target.matches("[data-ttset]")){e.target.form.dataset.tt=e.target.value;return}const s=e.target.closest("[data-tist]");if(!s)return;s.disabled=true;
  const {error}=await sb.rpc("set_trip_item",{p_item:s.dataset.tist,p_status:s.value});if(error)toast(error.message);await loadTrip(S.tripId);render()});
 $("#main").addEventListener("submit",async e=>{const f=e.target;
+ if(f.id==="fBrand"){e.preventDefault();const o=Object.fromEntries(new FormData(f)),bt=f.querySelector(".acts button");bt.disabled=true;
+  const {error}=await sb.rpc("set_brand",{p:o});bt.disabled=false;if(error){toast(error.message);return}
+  S.bEdit=false;await loadBrand();render();toast(t3("Yadda saxlanıldı","Saved","Сохранено"));return}
  if(f.id==="fItemEdit"||f.id==="fTripEdit"){e.preventDefault();const o=Object.fromEntries(new FormData(f)),bt=f.querySelector(".acts button");bt.disabled=true;
   const {error}=f.id==="fItemEdit"?await sb.rpc("update_trip_item",{p_item:f.dataset.id,p:o}):await sb.rpc("update_trip",{p_id:S.tripId,p:{...o,pax:+o.pax||1}});
   bt.disabled=false;if(error){toast(error.message);return}
@@ -1079,9 +1108,10 @@ async function tripPage(code){
   const {data,error}=code==="demo"?{data:demoTrip()}:await sb.rpc("trip_public",{p_code:code});
   if(error||!data){$("#tbody").innerHTML=`<div class="empty">${t3("Proqram tapılmadı. Linki yoxlayın.","Plan not found. Please check the link.","Программа не найдена. Проверьте ссылку.")}</div>`;if(iv){clearInterval(iv);iv=null}return}
   document.title=data.title+" · Arrivo";
-  $("#tbody").innerHTML=`<section class="hero"><p class="hi">${esc(data.org||t3("Səyahət proqramı","Trip plan","Программа поездки"))}</p><h1>${esc(data.title)}</h1>
+  const B=data.brand&&(data.brand.name||data.brand.logo)?data.brand:null,tel=B&&B.phone?String(B.phone).replace(/[^\d+]/g,""):"";
+  $("#tbody").innerHTML=`${B?`<div class="tp-brand">${bMark(B)}<b>${esc(B.name||"")}</b>${tel?`<a class="btn sec" href="https://wa.me/${esc(tel.replace(/^\+/,""))}" target="_blank" rel="noopener">WhatsApp</a><a class="btn ghost" href="tel:${esc(tel)}">${t3("Zəng","Call","Позвонить")}</a>`:""}</div>`:""}<section class="hero"><p class="hi">${esc(data.org||(B&&B.name)||t3("Səyahət proqramı","Trip plan","Программа поездки"))}</p><h1>${esc(data.title)}</h1>
    <p class="lead">${[data.guest_name&&t3("Qonaq: ","Guest: ","Гость: ")+esc(data.guest_name),+data.pax>1&&(+data.pax)+" "+t3("nəfər","people","чел."),tSum(data.items)].filter(Boolean).join(" · ")}</p>${data.note?`<p class="lead" style="margin-top:6px">${esc(data.note)}</p>`:""}</section>
-   <div class="tp-board">${tBoard(data.items,false)}</div><p class="note" style="text-align:center;margin-top:14px">${t3("Səhifə avtomatik yenilənir.","This page updates automatically.","Страница обновляется автоматически.")}</p>`};
+   <div class="tp-board">${tBoard(data.items,false)}</div><p class="note" style="text-align:center;margin-top:14px">${t3("Səhifə avtomatik yenilənir.","This page updates automatically.","Страница обновляется автоматически.")}${B?` · ${t3("Arrivo ilə hazırlanıb","Made with Arrivo","Сделано в Arrivo")}`:""}</p>`};
  await go();iv=setInterval(go,20000);
 }
 
@@ -1089,7 +1119,7 @@ async function tripPage(code){
 /* ===== Demo rejimi (#demo): nümunə məlumat, yalnız brauzerdə ===== */
 const demoBar=()=>`<div class="demobar"><div><b>Demo rejimi.</b> Bunlar nümunə məlumatlardır: transfer əlavə edin, sürücü təyin edin, «Sürücü» bölməsində düymələri basın. Dəyişikliklər yalnız sizdə qalır.</div><div class="rq-acts" style="margin:0"><button class="btn sec" id="demoTrip" type="button">Səyahət proqramı nümunəsi</button><button class="btn" type="button" data-democo>Şirkətimi qoş</button></div></div>`;
 function demoTrip(){const d=n=>shiftDate(todayStr(),n),n=nowMin();
- return {title:"Müller ailəsi, Bakı səfəri",guest_name:"Hans",pax:4,org:"Kaspi Travel (nümunə)",note:"Bələdçi: Aysel. Görüş yeri hər gün otelin lobbisi.",items:[
+ return {brand:{name:"Kaspi Travel",logo:"",phone:"+994500000000"},title:"Müller ailəsi, Bakı səfəri",guest_name:"Hans",pax:4,org:"Kaspi Travel (nümunə)",note:"Bələdçi: Aysel. Görüş yeri hər gün otelin lobbisi.",items:[
   {id:"1",kind:"transfer",day:d(0),time:hm(n+35),status:"live",t_type:"arr",place:"Hilton Baku",flight:"LH 1234",pax:4,est:hm(n+50),flight_status:"gecikir",company:"Demo Transfer",driver:"Rəşad",car:"Mercedes V-Class",plate:"10-AB-123",transfer_status:"enroute"},
   {id:"2",kind:"hotel",day:d(0),time:"16:00",title:"Hilton Baku",place:"Azadlıq pr. 1",details:"2 otaq, səhər yeməyi daxil",status:"confirmed"},
   {id:"3b",kind:"transfer",day:d(1),time:"09:30",status:"confirmed",t_type:"hour",place:"Hilton Baku",hours:6,dest:"Qobustan, palçıq vulkanları",pax:4,company:"Demo Transfer",driver:"Kamran",car:"Hyundai H1",plate:"77-CC-789",transfer_status:"new"},
