@@ -98,6 +98,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .ln{position:relative;height:18px}
 .ln:before{content:"";position:absolute;left:0;right:0;top:9px;border-top:2px dotted color-mix(in srgb,var(--ink) 30%,transparent)}
 .ln svg{position:absolute;left:50%;top:0;width:18px;height:18px;transform:translateX(-50%) rotate(90deg);fill:var(--acc);background:var(--card2)}
+.ln svg.carx{transform:translateX(-50%);fill:none;stroke:var(--acc);padding:0 2px}
 .fl{grid-column:1/-1;font-size:12.5px;color:var(--mut);font-weight:600}
 .fl s{color:var(--mut)}.fl em{font-style:normal;color:var(--amber);font-weight:800}
 .c-bot{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
@@ -452,6 +453,9 @@ input,select,textarea,.tools input[type=search]{border-radius:12px}
 .demobar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:var(--night);color:#E6E8FA;border-radius:18px;padding:14px 16px;margin:0 0 14px;font-size:14.5px}
 .demobar b{color:var(--coral2)}.demobar>div:first-child{flex:1 1 320px}
 .demobar .btn{width:auto;padding:0 16px;min-height:40px}.demobar .btn.sec{background:#ffffff14;color:#fff;border:1px solid #ffffff33;box-shadow:none}
+.ttf[data-tt="city"] .k-air,.ttf[data-tt="hour"] .k-air{display:none}
+.ttf:not([data-tt="city"]) .k-city,.ttf:not([data-tt="hour"]) .k-hour{display:none}
+.ttf[data-tt="arr"] .k-ch,.ttf[data-tt="dep"] .k-ch{display:none}
 </style>
 </head>
 <body>
@@ -511,13 +515,13 @@ let sel=null;
 const live=()=>sb&&S.mode==="db";
 const clean=o=>{if(!o.id)delete o.id;return o};
 function fromRow(col,r){
- if(col==="transfers")return {id:r.id,type:r.type,date:r.date,name:r.name,phone:r.phone,pax:r.pax,bags:r.bags,flight:r.flight,city:r.city,sched:r.sched,est:r.est,address:r.address,note:r.note,driverId:r.driver_id||"",vehicleId:r.vehicle_id||"",status:r.status,flightCancelled:r.flight_cancelled,flightStatus:r.flight_status||"",code:r.code,history:r.history||[],price:r.price??null,lat:r.drv_lat??null,lng:r.drv_lng??null,locAt:r.drv_at||null};
+ if(col==="transfers")return {id:r.id,type:r.type,date:r.date,name:r.name,phone:r.phone,pax:r.pax,bags:r.bags,flight:r.flight,city:r.city,sched:r.sched,est:r.est,address:r.address,dest:r.dest||"",hours:r.hours||null,note:r.note,driverId:r.driver_id||"",vehicleId:r.vehicle_id||"",status:r.status,flightCancelled:r.flight_cancelled,flightStatus:r.flight_status||"",code:r.code,history:r.history||[],price:r.price??null,lat:r.drv_lat??null,lng:r.drv_lng??null,locAt:r.drv_at||null};
  if(col==="drivers")return {id:r.id,name:r.name,phone:r.phone,vehicleId:r.vehicle_id||""};
  if(col==="staff")return {id:r.email,email:r.email,role:r.role,name:r.name,driverId:r.driver_id||""};
  return {...r};
 }
 function toRow(col,o){
- if(col==="transfers")return clean({id:o.id,type:o.type,date:o.date,name:o.name,phone:o.phone||"",pax:+o.pax||1,bags:+o.bags||0,flight:o.flight||"",city:o.city||"",sched:o.sched,est:o.est||"",address:o.address||"",note:o.note||"",driver_id:o.driverId||null,vehicle_id:o.vehicleId||null,status:o.status||"new",flight_cancelled:!!o.flightCancelled,history:o.history||[],price:o.price===""||o.price==null||isNaN(+o.price)?null:+o.price});
+ if(col==="transfers")return clean({id:o.id,type:o.type,date:o.date,name:o.name,phone:o.phone||"",pax:+o.pax||1,bags:+o.bags||0,flight:o.flight||"",city:o.city||"",sched:o.sched,est:o.est||"",address:o.address||"",dest:o.type==="city"||o.type==="hour"?(o.dest||""):"",hours:o.type==="hour"?(+o.hours||null):null,note:o.note||"",driver_id:o.driverId||null,vehicle_id:o.vehicleId||null,status:o.status||"new",flight_cancelled:!!o.flightCancelled,history:o.history||[],price:o.price===""||o.price==null||isNaN(+o.price)?null:+o.price});
  if(col==="drivers")return clean({id:o.id,name:o.name,phone:o.phone||"",vehicle_id:o.vehicleId||null});
  if(col==="vehicles")return clean({id:o.id,model:o.model,plate:o.plate,seats:+o.seats||4,color:o.color||""});
  if(col==="staff")return {email:String(o.email).trim().toLowerCase(),role:o.role,name:o.name||"",driver_id:o.driverId||null};
@@ -546,14 +550,18 @@ async function save(col,obj,msg){
 }
 
 /* ===== Hesablamalar ===== */
+const TYA={arr:"Qarşılama",dep:"Yola salma",city:"Şəhərdaxili",hour:"Saatlıq maşın"};
+const isAir=t=>t.type==="arr"||t.type==="dep";
+const hrsL=t=>(+t.hours||0)+" saat";
+const short=(x,n=24)=>{x=String(x||"");return x.length>n?x.slice(0,n-1)+"…":x};
 function calc(t){
- const arr=t.type==="arr",sched=toMin(t.sched);let est=toMin(t.est);
+ const arr=t.type==="arr",air=isAir(t),sched=toMin(t.sched);let est=toMin(t.est);
  if(est!=null&&sched!=null){if(est-sched<-720)est+=1440;else if(est-sched>720)est-=1440}
  const land=arr?(est??sched):null;
  const delay=arr&&est!=null&&sched!=null?est-sched:0;
- const pick=arr?land:(sched!=null?sched-210:null); // yola salmada otel: uçuşdan 3,5 saat əvvəl
+ const pick=arr?land:(sched!=null?(air?sched-210:sched):null); // yola salmada otel: uçuşdan 3,5 saat əvvəl; şəhərdaxili/saatlıq: götürmə vaxtı
  const leave=arr?(land!=null?land-50:null):(pick!=null?pick-40:null);
- return {arr,sched,est,land,delay,pick,leave,sort:pick??0};
+ return {arr,air,sched,est,land,delay,pick,leave,sort:pick??0};
 }
 function flags(t,list){
  const c=calc(t),out=[];if(["done","cancelled","noshow"].includes(t.status))return out;
@@ -581,6 +589,7 @@ const plate=p=>p?`<span class="plate"><i>AZ</i>${esc(p)}</span>`:"";
 const until=m=>{if(m==null)return "";const d=m-nowMin();if(Math.abs(d)<3)return "indi";const a=Math.abs(d),h=Math.floor(a/60),mm=a%60,tx=((h?h+" saat ":"")+(mm?mm+" dəq":"")).trim();return d>0?tx+" sonra":tx+" əvvəl"};
 const greet=()=>{const h=bk().getUTCHours();return h<5?t3("Gecəniz xeyrə","Good evening","Доброй ночи"):h<12?t3("Sabahınız xeyir","Good morning","Доброе утро"):h<18?t3("Günortanız xeyir","Good afternoon","Добрый день"):t3("Axşamınız xeyir","Good evening","Добрый вечер")};
 const dots=t=>{const i=FLOW.indexOf(t.status);return `<span class="dots">${FLOW.map((s,k)=>`<i class="${t.status==="done"||i>k?"d":i===k?"n":""}"></i>`).join("")}</span>`};
+const CARI='<svg class="carx" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M3 13l2-6h14l2 6v4H3z"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/></svg>';
 const PLANE='<svg viewBox="0 0 24 24"><path d="M21.5 15.5v-2l-8-5V3.2c0-.9-.7-1.7-1.5-1.7s-1.5.8-1.5 1.7v5.3l-8 5v2l8-2.5v5.2l-2 1.5v1.8l3.5-1 3.5 1v-1.8l-2-1.5V13z"/></svg>';
 const dayLabel=s=>s===todayStr()?"Bu gün":s===shiftDate(todayStr(),1)?"Sabah":s===shiftDate(todayStr(),-1)?"Dünən":nice(s);
 
@@ -619,37 +628,37 @@ function timeline(list,isToday){
 function card(t,list){
  const c=calc(t),fl=flags(t,list),off=["done","cancelled","noshow"].includes(t.status),isToday=t.date===todayStr();
  const d=S.drivers.find(x=>x.id===t.driverId),v=S.vehicles.find(x=>x.id===t.vehicleId);
- const from=c.arr?(t.city||"?"):"Bakı",to=c.arr?"Bakı":(t.city||"?");
+ const from=!c.air?short(t.address,22):c.arr?(t.city||"?"):"Bakı",to=t.type==="city"?short(t.dest,22):t.type==="hour"?hrsL(t):c.arr?"Bakı":(t.city||"?");
  return `<button class="card ${fl.some(f=>!f[1])?"bad":""} ${off?"off":""}" data-id="${esc(t.id)}">
-  <div class="c-top">${av(t.name,"lg")}<div class="c-who"><b>${esc(t.name)}</b><span>${c.arr?"Qarşılama":"Yola salma"} · ${esc(t.pax||1)} nəfər${t.bags?" · "+esc(t.bags)+" baqaj":""}</span></div>
-   <div class="c-time"><b>${hm(c.pick)}</b><span>${c.arr?"eniş":"otel"}${isToday&&!off?" · "+until(c.pick):""}</span></div></div>
-  <div class="route"><span class="ap">${esc(from)}</span><span class="ln">${PLANE}</span><span class="ap">${esc(to)}</span>
-   <span class="fl">${esc(t.flight||"reys yoxdur")}${c.arr&&c.delay>=5?` · <s>${hm(c.sched)}</s> <em>+${c.delay} dəq</em>`:""}${!c.arr?" · uçuş "+hm(c.sched):""}${t.flightCancelled?" · <em>ləğv</em>":t.flightStatus&&FST[t.flightStatus]?" · "+esc(FST[t.flightStatus]):""}</span></div>
+  <div class="c-top">${av(t.name,"lg")}<div class="c-who"><b>${esc(t.name)}</b><span>${TYA[t.type]||""} · ${esc(t.pax||1)} nəfər${t.bags?" · "+esc(t.bags)+" baqaj":""}</span></div>
+   <div class="c-time"><b>${hm(c.pick)}</b><span>${c.arr?"eniş":c.air?"otel":"götürmə"}${isToday&&!off?" · "+until(c.pick):""}</span></div></div>
+  <div class="route"><span class="ap">${esc(from)}</span><span class="ln">${c.air?PLANE:CARI}</span><span class="ap">${esc(to)}</span>
+   ${!c.air?`<span class="fl">${t.type==="hour"?esc(t.dest||"marşrut qeyd olunmayıb"):"şəhərdaxili səfər"}</span>`:`<span class="fl">${esc(t.flight||"reys yoxdur")}${c.arr&&c.delay>=5?` · <s>${hm(c.sched)}</s> <em>+${c.delay} dəq</em>`:""}${!c.arr?" · uçuş "+hm(c.sched):""}${t.flightCancelled?" · <em>ləğv</em>":t.flightStatus&&FST[t.flightStatus]?" · "+esc(FST[t.flightStatus]):""}</span>`}</div>
   <div class="c-bot">${d?`<span class="drv">${av(d.name,"sm")}${esc(d.name.split(" ")[0])}</span>`:`<span class="nov">sürücü yoxdur</span>`}${v?plate(v.plate):`<span class="nov">maşın yoxdur</span>`}
    <span class="st s-${esc(t.status)}">${dots(t)}${ST[t.status]||esc(t.status)}</span></div>
   ${fl.length?`<div class="flags">${fl.map(f=>`<span class="flag ${f[1]}">${esc(f[0])}</span>`).join("")}</div>`:""}
-  <div class="addr">${c.arr?"Aparılır: ":"Götürülür: "}${esc(t.address||"ünvan yoxdur")}</div></button>`;
+  <div class="addr">${c.arr?"Aparılır: ":"Götürülür: "}${esc(t.address||"ünvan yoxdur")}${t.type==="city"&&t.dest?" → "+esc(t.dest):""}</div></button>`;
 }
 function coord(){
  const list=dayList(),act=list.filter(t=>t.status!=="cancelled"),isToday=S.date===todayStr();
  const live=t=>!["done","noshow","cancelled"].includes(t.status);
  const moving=act.filter(t=>["enroute","arrived","pickedup"].includes(t.status)),upcoming=act.filter(t=>t.status==="new"),finished=list.filter(t=>!live(t));
  const unassigned=act.filter(t=>live(t)&&(!t.driverId||!t.vehicleId)).length,delayed=act.filter(t=>live(t)&&calc(t).delay>=15).length;
- const arr=act.filter(t=>t.type==="arr").length,dep=act.length-arr;
+ const arr=act.filter(t=>t.type==="arr").length,dep=act.filter(t=>t.type==="dep").length,cty=act.length-arr-dep;
  const alerts=list.flatMap(t=>flags(t,list).filter(f=>!f[1]).map(f=>[t,f[0]]));
  const q=S.q.trim().toLocaleLowerCase();
- const match=t=>(S.f==="all"||(S.f==="arr"&&t.type==="arr")||(S.f==="dep"&&t.type==="dep")||(S.f==="todo"&&(!t.driverId||!t.vehicleId)&&live(t)))&&
+ const match=t=>(S.f==="all"||(S.f==="arr"&&t.type==="arr")||(S.f==="dep"&&t.type==="dep")||(S.f==="city"&&!isAir(t))||(S.f==="todo"&&(!t.driverId||!t.vehicleId)&&live(t)))&&
   (!q||[t.name,t.phone,t.flight,t.address,t.city,dName(t.driverId)].join(" ").toLocaleLowerCase().includes(q));
  const sec=(title,arr)=>{const a=arr.filter(match);return a.length?`<section class="grp"><h2>${title}<span>${a.length}</span></h2><div class="list">${a.map(t=>card(t,list)).join("")}</div></section>`:""};
  const body=sec("İndi hərəkətdə",moving)+sec("Növbəti",upcoming)+sec("Bitənlər",finished);
- const title=act.length?`${dayLabel(S.date)} ${arr} qonaq gəlir, ${dep} qonaq yola düşür`:`${dayLabel(S.date)} hələ transfer yoxdur`;
+ const title=act.length?`${dayLabel(S.date)} ${arr} qonaq gəlir, ${dep} qonaq yola düşür${cty?`, ${cty} şəhər səfəri`:""}`:`${dayLabel(S.date)} hələ transfer yoxdur`;
  return `<section class="hero"><p class="hi">${greet()}!</p><h1>${esc(title)}</h1>
   <div class="stats"><span><b>${moving.length}</b>hərəkətdə</span><span class="${unassigned?"bad":""}"><b>${unassigned}</b>maşınsız</span><span class="${delayed?"warn":""}"><b>${delayed}</b>gecikən reys</span><span><b>${finished.filter(t=>t.status==="done").length}</b>tamamlanıb</span></div>
   ${act.length?timeline(act,isToday):""}</section>
  ${alerts.length?`<div class="alerts">${alerts.map(([t,a])=>`<button data-id="${esc(t.id)}"><i></i>${av(t.name,"sm")}<span><b>${esc(t.name.split(" ")[0])}:</b> ${esc(a)}</span></button>`).join("")}</div>`:""}
  ${grpBox(list)}
  <div class="tools"><input type="search" id="q" placeholder="Ad, telefon, reys, sürücü…" value="${esc(S.q)}" aria-label="Axtarış">
-  ${[["all","Hamısı"],["arr","Qarşılama"],["dep","Yola salma"],["todo","Maşınsız"]].map(([k,l])=>`<button class="chip" data-f="${k}" aria-pressed="${S.f===k}">${l}</button>`).join("")}
+  ${[["all","Hamısı"],["arr","Qarşılama"],["dep","Yola salma"],["city","Şəhər / saatlıq"],["todo","Maşınsız"]].map(([k,l])=>`<button class="chip" data-f="${k}" aria-pressed="${S.f===k}">${l}</button>`).join("")}
   <button class="btn" id="add">+ Yeni transfer</button></div>
  ${body||`<div class="empty" style="margin-top:14px">${list.length?"Axtarışa uyğun transfer yoxdur.":"Bu gün üçün transfer yoxdur. \"+ Yeni transfer\" ilə ilk qonağı əlavə edin."}</div>`}`;
 }
@@ -662,16 +671,16 @@ function driver(){
  const list=dayList().filter(t=>t.driverId===S.driverId&&t.status!=="cancelled");
  const next=list.find(t=>!["done","noshow"].includes(t.status)),rest=list.filter(t=>t!==next);
  const job=t=>{const c=calc(t),nx=NEXT[t.status];
-  return `<div class="job hero"><span class="tag">${c.arr?"Qarşılama":"Yola salma"} · növbəti iş</span><h3>${esc(t.name)}</h3>
+  return `<div class="job hero"><span class="tag">${TYA[t.type]||""} · növbəti iş</span><h3>${esc(t.name)}</h3>
    <div class="cd"><b>${hm(c.leave)}</b><span class="mut">yola çıx${S.date===todayStr()?" · "+until(c.leave):""}</span></div>
-   <div class="meta"><div><span class="mut">${c.arr?"Eniş":"Otelə çatma"}</span><b>${hm(c.pick)}${c.arr&&c.delay>=5?" (+"+c.delay+" dəq)":""}</b></div><div><span class="mut">Reys</span><b>${esc(t.flight||"—")} · ${esc(t.city||"")}</b></div>
+   <div class="meta"><div><span class="mut">${c.arr?"Eniş":c.air?"Otelə çatma":"Götürmə"}</span><b>${hm(c.pick)}${c.arr&&c.delay>=5?" (+"+c.delay+" dəq)":""}</b></div>${c.air?`<div><span class="mut">Reys</span><b>${esc(t.flight||"—")} · ${esc(t.city||"")}</b></div>`:t.type==="hour"?`<div><span class="mut">Müddət</span><b>${esc(hrsL(t))}</b></div>`:`<div><span class="mut">Növ</span><b>Şəhərdaxili</b></div>`}
     <div><span class="mut">Nəfər / baqaj</span><b>${esc(t.pax||1)} / ${esc(t.bags||0)}</b></div><div><span class="mut">Telefon</span><b>${t.phone?`<a href="tel:${esc(t.phone.replace(/[^\d+]/g,""))}">${esc(t.phone)}</a>`:"—"}</b></div>
-    <div style="grid-column:1/-1"><span class="mut">${c.arr?"Aparılacaq ünvan":"Götürüləcək ünvan"}</span><b>${esc(t.address||"—")}</b></div>
+    <div style="grid-column:1/-1"><span class="mut">${c.arr?"Aparılacaq ünvan":"Götürüləcək ünvan"}</span><b>${esc(t.address||"—")}</b></div>${!c.air&&t.dest?`<div style="grid-column:1/-1"><span class="mut">${t.type==="city"?"Haraya":"Marşrut"}</span><b>${esc(t.dest)}</b></div>`:""}
     ${t.note?`<div style="grid-column:1/-1"><span class="mut">Qeyd</span><b>${esc(t.note)}</b></div>`:""}</div>
    ${nx?`<button class="btn big" data-adv="${esc(t.id)}">${nx[1]}</button>`:""}
    ${isMe&&["enroute","arrived","pickedup"].includes(t.status)?`<p class="geo" id="geoSt">${geoText()}</p><p class="note" style="text-align:center;margin:2px 0 0;font-size:12px">Transfer bitənə qədər bu səhifəni açıq saxlayın.</p>`:""}
    <div class="dbtns"><button class="btn sec" data-sign="${esc(t.id)}">Ad lövhəsi</button>${t.status==="arrived"?`<button class="btn sec" data-noshow="${esc(t.id)}">Gəlmədi</button>`:`<button class="btn sec" data-cust="${esc(t.id)}">Müştəri linki</button>`}</div></div>`};
- const small=t=>{const c=calc(t);return `<div class="job small" data-pick="${esc(t.id)}">${av(t.name)}<div><b>${esc(t.name)}</b><br><span class="mut" style="font-size:13px">${c.arr?"Eniş":"Otel"} ${hm(c.pick)} · ${esc(t.flight||"")}</span></div><span class="st s-${esc(t.status)}">${dots(t)}</span></div>`};
+ const small=t=>{const c=calc(t);return `<div class="job small" data-pick="${esc(t.id)}">${av(t.name)}<div><b>${esc(t.name)}</b><br><span class="mut" style="font-size:13px">${c.arr?"Eniş":c.air?"Otel":"Götürmə"} ${hm(c.pick)} · ${esc(c.air?t.flight||"":short(t.dest||hrsL(t),20))}</span></div><span class="st s-${esc(t.status)}">${dots(t)}</span></div>`};
  return `${isMe?"":`<p class="note">Koordinator kimi istənilən sürücünün ekranına baxa bilərsiniz:</p>
  <div class="dsel">${S.drivers.map(x=>`<button data-drv="${esc(x.id)}" aria-pressed="${x.id===S.driverId}">${av(x.name,"sm")}${esc(x.name.split(" ")[0])}</button>`).join("")}</div>`}
  <h2 style="margin:4px 0 4px;font-size:22px">Salam, ${esc(d.name.split(" ")[0])}!</h2>
@@ -721,10 +730,10 @@ function team(){
 }
 function phoneView(d,preview,lg){
  const T=TL[lg]||TL.az,c=calc({type:d.type,sched:d.sched,est:d.est}),idx=FLOW.indexOf(d.status);
- const steps=c.arr?T.sa.map(x=>x.replace("{a}",d.address||"")):T.sd;
+ const air=d.type==="arr"||d.type==="dep",steps=c.arr?T.sa.map(x=>x.replace("{a}",d.address||"")):air?T.sd:T.sc;
  const tel=String(d.driver_phone||"").replace(/[^\d+]/g,"");
  return `<div class="phone"><div class="ph-top"><span class="wm inv" style="font-size:24px;color:#fff">arr<span class="wi">ı</span>vo</span><h2>${T.hi}, ${esc(d.first_name||"")}!</h2>${d.company?`<p class="ph-co">${esc(d.company)}${d.company_phone?" · "+esc(d.company_phone):""}</p>`:""}
-  <p>${d.flight_cancelled?T.cancF:c.arr?(lg==="az"||!lg?`${esc(d.flight||"")} ${T.fl}`:`${T.fl} ${esc(d.flight||"")}`)+` · ${T.land} ${hm(c.land)}${c.delay>=5?", "+T.delay:""}`:`${T.pick.replace("{t}",hm(c.pick))} · ${T.dep} ${hm(c.sched)}`}</p></div>
+  <p>${!air?T.pick.replace("{t}",hm(c.pick))+" · "+esc(d.address||"")+(d.type==="city"&&d.dest?" → "+esc(d.dest):d.type==="hour"?" · "+T.hrs.replace("{h}",+d.hours||0):""):d.flight_cancelled?T.cancF:c.arr?(lg==="az"||!lg?`${esc(d.flight||"")} ${T.fl}`:`${T.fl} ${esc(d.flight||"")}`)+` · ${T.land} ${hm(c.land)}${c.delay>=5?", "+T.delay:""}`:`${T.pick.replace("{t}",hm(c.pick))} · ${T.dep} ${hm(c.sched)}`}</p></div>
   <div class="ph-card">${d.driver&&d.plate?`<div class="ph-drv">${av(d.driver,"xl")}<div><span class="mut" style="font-size:13px">${T.drv}</span><b>${esc(d.driver)}</b><span class="mut" style="font-size:13px">${esc(d.driver_phone||"")}</span></div></div>
    <div class="ph-car"><span>${esc(d.car||"")}${d.color?", "+esc(d.color):""}</span>${plate(d.plate)}</div>`:`<p style="margin:0">${T.noDrv}</p>`}</div>
   ${d.status==="cancelled"?`<p class="empty" style="margin:16px">${T.canc}</p>`:`<ol class="steps">${steps.map((s,i)=>`<li class="${d.status==="done"||i<idx?"d":i===idx?"n":""}"><i></i><span>${esc(s)}</span></li>`).join("")}</ol>`}
@@ -756,24 +765,28 @@ function openDrawer(t,keep){
  ${fl.length?`<div class="sect"><div class="flags" style="justify-content:flex-start">${fl.map(f=>`<span class="flag ${f[1]}">${esc(f[0])}</span>`).join("")}</div></div>`:""}
  ${!isNew&&t.lat!=null&&["enroute","arrived","pickedup"].includes(t.status)?`<div class="sect"><a class="btn sec" style="text-decoration:none;display:inline-flex;align-items:center" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${+t.lat},${+t.lng}">Sürücünün yeri Google Maps-də</a></div>`:""}
  <form id="fT">
-  <label>Növ<select name="type"><option value="arr" ${t.type!=="dep"?"selected":""}>Qarşılama (hava limanı → ünvan)</option><option value="dep" ${t.type==="dep"?"selected":""}>Yola salma (ünvan → hava limanı)</option></select></label>
+  <label>Növ<select name="type">${[["arr","Qarşılama (hava limanı → ünvan)"],["dep","Yola salma (ünvan → hava limanı)"],["city","Şəhərdaxili (ünvan → ünvan)"],["hour","Saatlıq maşın (tur, iş günü)"]].map(([k,l])=>`<option value="${k}" ${(t.type||"arr")===k?"selected":""}>${l}</option>`).join("")}</select></label>
   <label>Tarix<input type="date" name="date" value="${esc(t.date||S.date)}" required></label>
   <label class="full">Müştərinin adı, soyadı<input name="name" value="${esc(t.name||"")}" required maxlength="80" placeholder="Rəşad Əliyev"></label>
   <label>Telefon / WhatsApp<input name="phone" type="tel" value="${esc(t.phone||"")}" maxlength="25" placeholder="+994…"></label>
   <label>Nəfər / baqaj<span style="display:flex;gap:6px"><input name="pax" type="number" min="1" max="60" value="${esc(t.pax||1)}" style="flex:1"><input name="bags" type="number" min="0" max="60" value="${esc(t.bags??1)}" style="flex:1"></span></label>
   <label>Qiymət, ₼<input name="price" type="number" min="0" max="99999" step="0.5" value="${t.price??""}" placeholder="məs. 40"></label>
-  <label>Reys nömrəsi<input name="flight" value="${esc(t.flight||"")}" maxlength="10" placeholder="J2 61"></label>
+${c.air?`<label>Reys nömrəsi<input name="flight" value="${esc(t.flight||"")}" maxlength="10" placeholder="J2 61"></label>
   <label>${t.type==="dep"?"Haraya uçur":"Haradan gəlir"}<input name="city" value="${esc(t.city||"")}" maxlength="40" placeholder="İstanbul"></label>
   <label>${t.type==="dep"?"Uçuş vaxtı":"Planlaşdırılmış eniş"}<input type="time" name="sched" value="${esc(t.sched||"")}" required></label>
   ${t.type==="dep"?"":`<label>Gözlənilən eniş<input type="time" name="est" value="${esc(t.est||"")}"></label>`}
   <p class="hint">Reys izləyici qoşulubsa, gözlənilən vaxt, gecikmə və ləğv hər 15 dəqiqədə özü yenilənir. Lazım olsa əl ilə dəyişə bilərsiniz.</p>
-  <label class="full">${t.type==="dep"?"Götürüləcək ünvan / otel":"Aparılacaq ünvan / otel"}<input name="address" value="${esc(t.address||"")}" maxlength="120" placeholder="Hilton Baku"></label>
+  <label class="full">${t.type==="dep"?"Götürüləcək ünvan / otel":"Aparılacaq ünvan / otel"}<input name="address" value="${esc(t.address||"")}" maxlength="120" placeholder="Hilton Baku"></label>`
+  :`<label>${t.type==="hour"?"Başlama vaxtı":"Götürmə vaxtı"}<input type="time" name="sched" value="${esc(t.sched||"")}" required></label>
+  ${t.type==="hour"?`<label>Müddət<select name="hours">${[2,3,4,5,6,8,10,12,14].map(h=>`<option value="${h}" ${(+t.hours||8)===h?"selected":""}>${h} saat</option>`).join("")}</select></label>`:""}
+  <label class="full">Götürüləcək ünvan / otel<input name="address" value="${esc(t.address||"")}" maxlength="120" placeholder="Hilton Baku"></label>
+  <label class="full">${t.type==="hour"?"Marşrut (könüllü)":"Haraya"}<input name="dest" value="${esc(t.dest||"")}" maxlength="160" placeholder="${t.type==="hour"?"Qobustan, palçıq vulkanları":"Baku Convention Center"}" ${t.type==="city"?"required":""}></label>`}
   <label>Sürücü<select name="driverId">${opts(S.drivers,t.driverId,x=>x.name)}</select></label>
   <label>Maşın<select name="vehicleId">${opts(S.vehicles,t.vehicleId,x=>x.model+" · "+x.plate+" · "+x.seats+" yer")}</select></label>
   <label>Status<select name="status">${Object.entries(ST).map(([k,l])=>`<option value="${k}" ${(t.status||"new")===k?"selected":""}>${l}</option>`).join("")}</select></label>
-  <label class="chk" style="align-self:end"><input type="checkbox" name="flightCancelled" ${t.flightCancelled?"checked":""}>Reys ləğv edilib</label>
+  ${c.air?`<label class="chk" style="align-self:end"><input type="checkbox" name="flightCancelled" ${t.flightCancelled?"checked":""}>Reys ləğv edilib</label>`:""}
   <label class="full">Qeyd<textarea name="note" maxlength="300" placeholder="Uşaq oturacağı, VIP, lövhədə başqa ad…">${esc(t.note||"")}</textarea></label>
-  ${isNew?"":`<p class="hint">${c.arr?`Sürücü ${hm(c.leave)}-da yola çıxmalı, eniş ${hm(c.land)}.`:`Sürücü ${hm(c.leave)}-da yola çıxmalı, otelə ${hm(c.pick)}-da çatmalı.`}</p>`}
+  ${isNew?"":`<p class="hint">${c.arr?`Sürücü ${hm(c.leave)}-da yola çıxmalı, eniş ${hm(c.land)}.`:c.air?`Sürücü ${hm(c.leave)}-da yola çıxmalı, otelə ${hm(c.pick)}-da çatmalı.`:`Sürücü ${hm(c.leave)}-da yola çıxmalı, ünvana ${hm(c.pick)}-da çatmalı.`}</p>`}
   <div class="acts"><button class="btn" type="submit">Yadda saxla</button>${isNew?"":`<button class="btn sec" type="button" id="dSign">Ad lövhəsi</button><button class="btn sec" type="button" id="dWa">WhatsApp mesajı</button><button class="btn ghost" type="button" id="dDel">Sil</button>`}</div>
  </form>
  ${isNew||!(t.history||[]).length?"":`<div class="sect"><h3>Tarixçə</h3><ul class="hist">${t.history.slice().reverse().map(h=>`<li><span>${esc(ST[h.s]||h.s)}</span><span>${esc(h.at)}</span></li>`).join("")}</ul></div>`}`;
@@ -790,7 +803,7 @@ function openDrawer(t,keep){
  if(!isNew){$("#dDel").onclick=async()=>{if($("#dDel").dataset.sure){await store.del("transfers",t.id).catch(()=>toast("Silinmədi"));closeDrawer();toast("Silindi")}else{$("#dDel").dataset.sure=1;$("#dDel").textContent="Əminsiniz? Yenə basın"}};
   $("#dSign").onclick=()=>sign(t);$("#dWa").onclick=()=>wa(t)}
 }
-const read=f=>{const o=Object.fromEntries(new FormData(f));o.flightCancelled=f.flightCancelled.checked;o.pax=+o.pax||1;o.bags=+o.bags||0;o.name=(o.name||"").trim();o.flight=(o.flight||"").toUpperCase().trim();if(o.type==="dep")o.est="";return o};
+const read=f=>{const o=Object.fromEntries(new FormData(f));o.flightCancelled=!!f.flightCancelled?.checked;if(o.type==="city"||o.type==="hour"){o.flight="";o.city="";o.est="";o.flightCancelled=false}if(o.type!=="hour")o.hours=null;else o.hours=+o.hours||8;o.pax=+o.pax||1;o.bags=+o.bags||0;o.name=(o.name||"").trim();o.flight=(o.flight||"").toUpperCase().trim();if(o.type==="dep")o.est="";return o};
 const stamp=()=>{const d=bk();return nice(todayStr())+", "+pad(d.getUTCHours())+":"+pad(d.getUTCMinutes())};
 function closeDrawer(){sel=null;$("#dr").classList.remove("on");$("#ov").classList.remove("on");$("#dr").setAttribute("aria-hidden","true")}
 function sign(t){$("#signN").textContent=t.name;$("#signS").textContent=(t.flight?t.flight+" · ":"")+(t.city||"");$("#sign").classList.add("on");$("#signX").focus()}
@@ -799,7 +812,8 @@ async function wa(t){
  const c=calc(t),d=S.drivers.find(x=>x.id===t.driverId),v=S.vehicles.find(x=>x.id===t.vehicleId);
  const who=d&&v?` Sürücü: ${d.name}${d.phone?", "+d.phone:""}. Maşın: ${v.model}${v.color?", "+v.color:""}, ${v.plate}.`:"";
  let txt=c.arr?`Salam, ${t.name}! ${nice(t.date)} tarixində ${t.flight||""} reysi ilə gəlişinizdə (${hm(c.land)}) sizi gəliş zalında adınız yazılmış lövhə ilə qarşılayacağıq.`+who
-  :`Salam, ${t.name}! ${nice(t.date)} tarixində sizi ${hm(c.pick)}-da ${t.address||"ünvandan"} götürüb hava limanına aparacağıq (uçuş ${hm(c.sched)}).`+who;
+  :c.air?`Salam, ${t.name}! ${nice(t.date)} tarixində sizi ${hm(c.pick)}-da ${t.address||"ünvandan"} götürüb hava limanına aparacağıq (uçuş ${hm(c.sched)}).`+who
+  :`Salam, ${t.name}! ${nice(t.date)} tarixində sizi ${hm(c.pick)}-da ${t.address||"ünvandan"} götürəcəyik${t.type==="city"&&t.dest?" ("+t.dest+")":t.type==="hour"?" ("+hrsL(t)+(t.dest?", "+t.dest:"")+")":""}.`+who;
  const link=live()?trackLink(t):"";if(link)txt+=`\nTransferinizi canlı izləyin: ${link}`;
  txt+="\n"+(me&&me.company&&me.company.name?me.company.name+" · Arrivo":"Arrivo");
  const num=String(t.phone||"").replace(/\D/g,"");
@@ -908,7 +922,7 @@ $("#main").addEventListener("submit",async e=>{
   if(error){$("#lmsg").textContent=t3("Xəta: ","Error: ","Ошибка: ")+error.message;return}
   recovering=false;history.replaceState(null,"",location.pathname);toast(t3("Parol yeniləndi","Password updated","Пароль обновлён"));S.mode="loading";render();boot();return}
  if(f.id==="fReq"){const bt=f.querySelector("button");bt.disabled=true;
-  const {data:rid,error}=await sb.rpc("create_request",{p:{type:o.type,date:o.date,sched:o.sched,flight:o.flight,city:o.city,address:o.address,pax:+o.pax||1,bags:+o.bags||0,name:o.name,phone:o.phone,note:o.note,lang:o.lang||"az",company:S.co?S.co.slug:""}});
+  const {data:rid,error}=await sb.rpc("create_request",{p:{type:o.type,date:o.date,sched:o.sched,flight:o.flight,city:o.city,address:o.address,dest:o.dest||"",hours:+o.hours||null,pax:+o.pax||1,bags:+o.bags||0,name:o.name,phone:o.phone,note:o.note,lang:o.lang||"az",company:S.co?S.co.slug:""}});
   bt.disabled=false;if(error){toast(error.message);return}
   if(!o.wa&&rid)await sb.rpc("set_request_notify",{p_id:rid,p_on:false});
   try{localStorage.removeItem("arrivo_draft")}catch(e){}
@@ -945,7 +959,7 @@ const cSeg=()=>`<div class="cseg" role="tablist">${[["orders",t3("Transferlərim
 // bir addımın kartı (sahib və paylaşma linki üçün ortaq)
 function tItem(i,own){
  const st=i.status,tr=i.kind==="transfer";let sub="",acts="";
- if(tr){const where=i.t_type==="arr"?t3("Hava limanı → ","Airport → ","Аэропорт → ")+esc(i.place):esc(i.place)+t3(" → Hava limanı"," → Airport"," → Аэропорт");
+ if(tr){const where=i.t_type==="arr"?t3("Hava limanı → ","Airport → ","Аэропорт → ")+esc(i.place):i.t_type==="dep"?esc(i.place)+t3(" → Hava limanı"," → Airport"," → Аэропорт"):i.t_type==="city"?esc(i.place)+" → "+esc(i.dest||""):esc(i.place)+" · "+(+i.hours||0)+" "+t3("saat","h","ч.")+(i.dest?" · "+esc(i.dest):"");
   sub=`<div class="tp-s">${where}${i.flight?` · ${t3("Reys","Flight","Рейс")} ${esc(i.flight)}`:""}${i.pax?` · ${+i.pax} ${t3("nəfər","pax","чел.")}`:""}</div>`;
   if(i.flight_cancelled)sub+=`<div class="tp-warn">${t3("Reys ləğv edilib","Flight cancelled","Рейс отменён")}</div>`;
   else if(i.est&&i.t_type==="arr")sub+=`<div class="tp-s">${t3("Gözlənilən eniş","Expected landing","Ожидаемая посадка")}: <b>${esc(i.est)}</b>${i.flight_status?" · "+esc(i.flight_status):""}</div>`;
@@ -957,7 +971,7 @@ function tItem(i,own){
  else{sub=`${i.place?`<div class="tp-s">${esc(i.place)}</div>`:""}${i.details?`<div class="tp-s">${esc(i.details)}</div>`:""}${i.contact?`<div class="tp-s">${t3("Əlaqə","Contact","Контакт")}: ${esc(i.contact)}</div>`:""}`;
   if(own)acts+=`<select data-tist="${esc(i.id)}" aria-label="${t3("Vəziyyət","Status","Статус")}">${["planned","confirmed","done","cancelled"].map(k=>`<option value="${k}" ${k===st?"selected":""}>${ts(k)}</option>`).join("")}</select>`}
  if(own&&!(tr&&st!=="planned"&&st!=="cancelled"))acts+=`<button class="btn ghost" data-tidel="${esc(i.id)}">${t3("Sil","Remove","Удалить")}</button>`;
- return `<li class="tp-it k-${i.kind} s-${st}"><span class="tp-ic">${tIco(i.kind)}</span><div class="tp-b"><div class="tp-h"><span class="tp-t">${esc(i.time||"")}</span><b>${esc(tr?i.t_type==="arr"?t3("Hava limanından qarşılama","Airport pickup","Встреча в аэропорту"):t3("Hava limanına aparma","Airport drop-off","Трансфер в аэропорт"):i.title)}</b><span class="tp-k">${tk(i.kind)}</span><span class="tp-st">${ts(st)}</span></div>${sub}${acts?`<div class="rq-acts">${acts}</div>`:""}</div></li>`}
+ return `<li class="tp-it k-${i.kind} s-${st}"><span class="tp-ic">${tIco(i.kind)}</span><div class="tp-b"><div class="tp-h"><span class="tp-t">${esc(i.time||"")}</span><b>${esc(tr?i.t_type==="arr"?t3("Hava limanından qarşılama","Airport pickup","Встреча в аэропорту"):i.t_type==="dep"?t3("Hava limanına aparma","Airport drop-off","Трансфер в аэропорт"):i.t_type==="city"?t3("Şəhərdaxili maşın","City ride","Поездка по городу"):t3("Saatlıq maşın","Car by the hour","Машина на часы"):i.title)}</b><span class="tp-k">${tk(i.kind)}</span><span class="tp-st">${ts(st)}</span></div>${sub}${acts?`<div class="rq-acts">${acts}</div>`:""}</div></li>`}
 const tBoard=(items,own)=>items.length?tDays(items).map(([d,a])=>`<section class="tp-day"><h3>${esc(cDay(d))}</h3><ol class="tp-l">${a.map(i=>tItem(i,own)).join("")}</ol></section>`).join(""):`<div class="empty">${own?t3("Proqram boşdur. Aşağıdan ilk addımı əlavə edin: məsələn, hava limanından qarşılama.","This plan is empty. Add the first step below, for example an airport pickup.","Программа пуста. Добавьте первый шаг ниже, например встречу в аэропорту."):t3("Proqram hələ hazırlanır.","The plan is still being prepared.","Программа ещё готовится.")}</div>`;
 const tSum=items=>{const n=k=>items.filter(i=>i.status===k).length,a=items.filter(i=>i.status!=="cancelled").length;return a?t3(`${a} addım · ${n("confirmed")+n("live")+n("done")} təsdiqlənib`,`${a} steps · ${n("confirmed")+n("live")+n("done")} confirmed`,`Шагов: ${a} · подтверждено: ${n("confirmed")+n("live")+n("done")}`):""};
 
@@ -986,15 +1000,17 @@ function tripEdit(){
  <section class="box tp-share"><b>${t3("Paylaşma linki","Share link","Ссылка для доступа")}</b><p class="mut">${t3("Qonağa, bələdçiyə, otelə göndərin. Giriş tələb etmir, telefon nömrələri gizlidir.","Send it to the guest, guide or hotel. No sign-in needed; phone numbers stay hidden.","Отправьте гостю, гиду или отелю. Вход не нужен, номера телефонов скрыты.")}</p>
   <div class="tp-url"><input readonly value="${esc(u)}" aria-label="Link"><button class="btn sec" id="tripCopy" data-u="${esc(u)}">${t3("Kopyala","Copy","Копировать")}</button><a class="btn sec" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a><a class="btn sec" href="${esc(u)}" target="_blank" rel="noopener">${t3("Bax","Open","Открыть")}</a></div></section>
  <div class="tp-board">${tBoard(t.items,true)}</div>
- <section class="box" style="margin-top:12px"><h3 style="margin:0 0 8px">+ ${t3("Addım əlavə et","Add a step","Добавить шаг")}</h3><form id="fItem" class="reqf tp-f" data-k="${k}">
+ <section class="box" style="margin-top:12px"><h3 style="margin:0 0 8px">+ ${t3("Addım əlavə et","Add a step","Добавить шаг")}</h3><form id="fItem" class="reqf tp-f ttf" data-k="${k}" data-tt="arr">
   <label class="full">${t3("Nə?","What?","Что?")}<select name="kind" data-tkind>${Object.keys(TK).map(x=>`<option value="${x}" ${x===k?"selected":""}>${tk(x)}</option>`).join("")}</select></label>
-  <label class="ox">${t3("İstiqamət","Direction","Направление")}<select name="type"><option value="arr">${t3("Hava limanı → ünvan","Airport → address","Аэропорт → адрес")}</option><option value="dep">${t3("Ünvan → hava limanı","Address → airport","Адрес → аэропорт")}</option></select></label>
+  <label class="ox">${t3("İstiqamət","Direction","Направление")}<select name="type" data-ttset><option value="arr">${t3("Hava limanı → ünvan","Airport → address","Аэропорт → адрес")}</option><option value="dep">${t3("Ünvan → hava limanı","Address → airport","Адрес → аэропорт")}</option><option value="city">${t3("Şəhərdaxili (ünvan → ünvan)","City ride (address → address)","По городу (адрес → адрес)")}</option><option value="hour">${t3("Saatlıq maşın (tur günü)","Car by the hour (tour day)","Машина на часы (день тура)")}</option></select></label>
   <label>${t3("Tarix","Date","Дата")}<input type="date" name="date" min="${todayStr()}" value="${esc(d.date&&d.date>=todayStr()?d.date:todayStr())}" required></label>
-  <label><span class="ox">${t3("Eniş / uçuş vaxtı","Landing / flight time","Время посадки / вылета")}</span><span class="on">${t3("Vaxt","Time","Время")}</span><input type="time" name="sched"></label>
-  <label class="ox">${t3("Reys nömrəsi","Flight number","Номер рейса")}<input name="flight" maxlength="10" placeholder="J2 61"></label>
-  <label class="ox">${t3("Haradan / haraya uçuş","Flying from / to","Откуда / куда")}<input name="city" maxlength="40"></label>
+  <label><span class="ox k-air">${t3("Eniş / uçuş vaxtı","Landing / flight time","Время посадки / вылета")}</span><span class="ox k-ch">${t3("Götürmə vaxtı","Pickup time","Время подачи")}</span><span class="on">${t3("Vaxt","Time","Время")}</span><input type="time" name="sched"></label>
+  <label class="ox k-air">${t3("Reys nömrəsi","Flight number","Номер рейса")}<input name="flight" maxlength="10" placeholder="J2 61"></label>
+  <label class="ox k-air">${t3("Haradan / haraya uçuş","Flying from / to","Откуда / куда")}<input name="city" maxlength="40"></label>
+  <label class="ox k-hour">${t3("Müddət","Duration","Длительность")}<select name="hours">${[2,3,4,5,6,8,10,12,14].map(h=>`<option value="${h}" ${h===8?"selected":""}>${h} ${t3("saat","hours","ч.")}</option>`).join("")}</select></label>
   <label class="on full">${t3("Adı","Name","Название")}<input name="title" maxlength="100" placeholder="${t3("Hilton Baku · Qobustan turu · Konfrans","Hilton Baku · Gobustan tour · Conference","Hilton Baku · Тур в Гобустан · Конференция")}"></label>
-  <label class="full"><span class="ox">${t3("Otel / ünvan","Hotel / address","Отель / адрес")}</span><span class="on">${t3("Yer","Place","Место")}</span><input name="address" maxlength="140" value="${esc(d.address||"")}"></label>
+  <label class="full"><span class="ox k-air">${t3("Otel / ünvan","Hotel / address","Отель / адрес")}</span><span class="ox k-ch">${t3("Götürmə ünvanı","Pickup address","Адрес подачи")}</span><span class="on">${t3("Yer","Place","Место")}</span><input name="address" maxlength="140" value="${esc(d.address||"")}"></label>
+  <label class="full ox k-ch"><span class="k-city">${t3("Haraya","Destination","Куда")}</span><span class="k-hour">${t3("Marşrut (könüllü)","Route (optional)","Маршрут (необяз.)")}</span><input name="dest" maxlength="160" placeholder="${t3("Qobustan, palçıq vulkanları","Gobustan, mud volcanoes","Гобустан, грязевые вулканы")}"></label>
   <label class="on">${t3("Əlaqə (könüllü)","Contact (optional)","Контакт (необяз.)")}<input name="contact" maxlength="80" placeholder="${t3("Bələdçi Aysel, +994…","Guide Aysel, +994…","Гид Айсель, +994…")}"></label>
   <label class="ox">${t3("Qonağın telefonu","Guest phone","Телефон гостя")}<input name="phone" type="tel" maxlength="25" value="${esc(t.guest_phone||"")}" placeholder="+994…"></label>
   <label class="ox">${t3("Nəfər","Passengers","Пассажиры")}<input name="pax" type="number" min="1" max="60" value="${esc(t.pax||1)}"></label>
@@ -1014,14 +1030,14 @@ $("#main").addEventListener("click",async e=>{
  if(b=g("#tripDel")){if(!b.dataset.sure){b.dataset.sure=1;b.textContent=t3("Proqram və açıq transfer sifarişləri silinəcək. Yenə basın","The plan and its open transfer orders will be removed. Tap again","Программа и открытые заказы будут удалены. Нажмите ещё раз");return}b.disabled=true;
   const {error}=await sb.rpc("delete_trip",{p_id:S.tripId});if(error){toast(error.message);b.disabled=false;return}S.tripId=null;S.trip=null;await loadTrips();render();toast(t3("Proqram silindi","Plan deleted","Программа удалена"));return}
 });
-$("#main").addEventListener("change",async e=>{if(e.target.matches("[data-tkind]")){e.target.form.dataset.k=e.target.value;S.tKind=e.target.value;return}const s=e.target.closest("[data-tist]");if(!s)return;s.disabled=true;
+$("#main").addEventListener("change",async e=>{if(e.target.matches("[data-tkind]")){e.target.form.dataset.k=e.target.value;S.tKind=e.target.value;return}if(e.target.matches("[data-ttset]")){e.target.form.dataset.tt=e.target.value;return}const s=e.target.closest("[data-tist]");if(!s)return;s.disabled=true;
  const {error}=await sb.rpc("set_trip_item",{p_item:s.dataset.tist,p_status:s.value});if(error)toast(error.message);await loadTrip(S.tripId);render()});
 $("#main").addEventListener("submit",async e=>{const f=e.target;if(f.id!=="fTrip"&&f.id!=="fItem")return;e.preventDefault();
  const o=Object.fromEntries(new FormData(f)),bt=f.querySelector(".acts button");bt.disabled=true;
  if(f.id==="fTrip"){const {data:id,error}=await sb.rpc("create_trip",{p:{...o,pax:+o.pax||1}});bt.disabled=false;if(error){toast(error.message);return}
   S.tripId=id;S.trip=null;await loadTrip(id);render();window.scrollTo(0,0);toast(t3("Proqram yaradıldı. İndi addımları əlavə edin.","Plan created. Now add the steps.","Программа создана. Теперь добавьте шаги."));return}
  const p={...o,pax:+o.pax||1,lang:tlang(),note:o.details};
- if(o.kind!=="transfer"){delete p.type;delete p.flight;delete p.city}
+ if(o.kind!=="transfer"){delete p.type;delete p.flight;delete p.city;delete p.hours;delete p.dest}else{p.hours=+o.hours||null;if(o.type!=="hour"&&o.type!=="city")delete p.dest}
  const {error}=await sb.rpc("add_trip_item",{p_trip:S.tripId,p});bt.disabled=false;if(error){toast(error.message);return}
  S.tLast={date:o.date,address:o.kind==="transfer"||o.kind==="hotel"?o.address:(S.tLast||{}).address};
  toast(o.kind==="transfer"?t3("Transfer sifarişi göndərildi, təkliflər gözlənilir","Transfer order sent, waiting for offers","Заказ отправлен, ждём предложений"):t3("Addım əlavə olundu","Step added","Шаг добавлен"));
@@ -1050,6 +1066,7 @@ function demoTrip(){const d=n=>shiftDate(todayStr(),n),n=nowMin();
  return {title:"Müller ailəsi, Bakı səfəri",guest_name:"Hans",pax:4,org:"Kaspi Travel (nümunə)",note:"Bələdçi: Aysel. Görüş yeri hər gün otelin lobbisi.",items:[
   {id:"1",kind:"transfer",day:d(0),time:hm(n+35),status:"live",t_type:"arr",place:"Hilton Baku",flight:"LH 1234",pax:4,est:hm(n+50),flight_status:"gecikir",company:"Demo Transfer",driver:"Rəşad",car:"Mercedes V-Class",plate:"10-AB-123",transfer_status:"enroute"},
   {id:"2",kind:"hotel",day:d(0),time:"16:00",title:"Hilton Baku",place:"Azadlıq pr. 1",details:"2 otaq, səhər yeməyi daxil",status:"confirmed"},
+  {id:"3b",kind:"transfer",day:d(1),time:"09:30",status:"confirmed",t_type:"hour",place:"Hilton Baku",hours:6,dest:"Qobustan, palçıq vulkanları",pax:4,company:"Demo Transfer",driver:"Kamran",car:"Hyundai H1",plate:"77-CC-789",transfer_status:"new"},
   {id:"3",kind:"tour",day:d(1),time:"10:00",title:"Qobustan və palçıq vulkanları",place:"Görüş: otelin lobbisi",contact:"Bələdçi Aysel",status:"confirmed"},
   {id:"4",kind:"tour",day:d(2),time:"09:30",title:"Şəki turu",details:"Xan sarayı, Karvansaray",status:"planned"},
   {id:"5",kind:"event",day:d(3),time:"19:00",title:"Gala axşamı",place:"Baku Convention Center",status:"planned"},
@@ -1066,6 +1083,8 @@ function startDemo(){
   tr({type:"dep",name:"Sarah Johnson",pax:1,flight:"J2 8",city:"London",sched:hm(n+300),address:"JW Marriott Absheron",driverId:"d3",vehicleId:"v3",phone:"+44 7700 900000"}),
   tr({type:"arr",name:"Dmitri Volkov",pax:3,flight:"J2 9",city:"Moskva",sched:hm(n+170),address:"Fairmont Baku",phone:"+7 900 000 0000"}),
   tr({type:"dep",name:"Ahmed Al-Mansouri",pax:3,flight:"EK 2422",city:"Dubai",sched:hm(n+420),address:"Fairmont Baku",driverId:"d2",vehicleId:"v2",phone:"+971 50 000 0000"}),
+  tr({type:"hour",name:"Kaspi Travel qrupu",pax:6,sched:hm(n+200),hours:8,address:"Hilton Baku",dest:"Qobustan, palçıq vulkanları",driverId:"d3",vehicleId:"v3",phone:"+994 50 000 00 10"}),
+  tr({type:"city",name:"Leyla Həsənova",pax:2,sched:hm(n+140),address:"Fairmont Baku",dest:"Baku Convention Center",driverId:"d1",vehicleId:"v1",phone:"+994 55 000 00 00"}),
   tr({type:"arr",name:"Li Wei",pax:2,flight:"CZ 6017",city:"Ürümçi",sched:hm(n-240),address:"Hilton Baku",driverId:"d1",vehicleId:"v1",status:"done"})];
  S.ratings=[{stars:5,comment:"Sürücü vaxtında idi, çox nəzakətli.",driver_id:"d1",created_at:T},{stars:5,comment:"Reys gecikdi, amma sürücü gözlədi.",driver_id:"d2",created_at:T},{stars:4,comment:"Maşın təmiz idi.",driver_id:"d3",created_at:T}];
  $("#logout").hidden=false;$("#logout").textContent="Demodan çıx";
@@ -1119,8 +1138,9 @@ function admin(){
  <p class="note" style="margin-top:12px">Şirkətlərin müştəri məlumatlarını admin görmür, yalnız say və statistikanı görür.</p>`;
 }
 const money=p=>{const n=+p;return (n%1?n.toFixed(2):String(n))+" ₼"};
-const route=r=>{const ap=t3("Hava limanı","Airport","Аэропорт");return r.type==="arr"?`${ap} → ${esc(r.address||"")}`:`${esc(r.address||"")} → ${ap}`};
-const reqHead=(r,who)=>`<div class="rq-h"><span class="tag">${r.type==="arr"?t3("Qarşılama","Arrival pickup","Встреча"):t3("Yola salma","Departure drop-off","Проводы")}</span><b>${esc(cDay(r.date))}, ${esc(r.sched)}</b></div>${r.flight||r.city?`<div class="rq-r" style="margin:2px 0 0">${t3("Reys","Flight","Рейс")} ${esc(r.flight||"—")}${r.city?" · "+esc(r.city):""}</div>`:""}
+const route=r=>{const ap=t3("Hava limanı","Airport","Аэропорт");return r.type==="arr"?`${ap} → ${esc(r.address||"")}`:r.type==="dep"?`${esc(r.address||"")} → ${ap}`:r.type==="city"?`${esc(r.address||"")} → ${esc(r.dest||"")}`:`${esc(r.address||"")} · ${+r.hours||0} ${t3("saat","h","ч.")}${r.dest?" · "+esc(r.dest):""}`};
+const TY3={arr:["Qarşılama","Arrival pickup","Встреча"],dep:["Yola salma","Departure drop-off","Проводы"],city:["Şəhərdaxili","City ride","Поездка по городу"],hour:["Saatlıq maşın","Car by the hour","Машина на часы"]};
+const reqHead=(r,who)=>`<div class="rq-h"><span class="tag">${t3(...(TY3[r.type]||TY3.arr))}</span><b>${esc(cDay(r.date))}, ${esc(r.sched)}</b></div>${r.flight||r.city?`<div class="rq-r" style="margin:2px 0 0">${t3("Reys","Flight","Рейс")} ${esc(r.flight||"—")}${r.city?" · "+esc(r.city):""}</div>`:""}
  <div class="rq-r">${route(r)} · ${+r.pax} ${t3("nəfər","pax","чел.")} · ${+r.bags} ${t3("baqaj","bags","багаж")}${who?" · "+esc(who):""}</div>${r.note?`<p class="rq-n">“${esc(r.note)}”</p>`:""}`;
 const busyForm=()=>!!document.activeElement?.matches?.("input,select,textarea");
 async function loadMine(){const {data,error}=await sb.rpc("my_requests");if(error){toast(t3("Sifarişlər yüklənmədi","Could not load your orders","Не удалось загрузить заказы"));return}const prev=S.mine;S.mine=data||[];
@@ -1129,7 +1149,7 @@ async function loadMine(){const {data,error}=await sb.rpc("my_requests");if(erro
   if(r.transfer_status&&ts.has(r.id)&&ts.get(r.id)!==r.transfer_status&&ST[r.transfer_status])notify(t3("Transferiniz","Your transfer","Ваш трансфер"),stx(r.transfer_status),"tr-"+r.id)}}
 async function loadMarket(){const {data,error}=await sb.rpc("market");if(error)return;const prev=S.market;S.market=data||[];
  if(!prev)return;const seen=new Set(prev.map(x=>x.id));
- S.market.filter(x=>x.state==="open"&&!seen.has(x.id)).forEach(x=>notify(x.direct?"Sizə birbaşa sifariş":"Yeni transfer sifarişi",`${nice(x.date)} ${x.sched} · ${x.type==="arr"?"Hava limanı → "+x.address:x.address+" → Hava limanı"}`,"rq-"+x.id))}
+ S.market.filter(x=>x.state==="open"&&!seen.has(x.id)).forEach(x=>notify(x.direct?"Sizə birbaşa sifariş":"Yeni transfer sifarişi",`${nice(x.date)} ${x.sched} · ${x.type==="arr"?"Hava limanı → "+x.address:x.type!=="dep"?x.address+(x.dest?" → "+x.dest:""):x.address+" → Hava limanı"}`,"rq-"+x.id))}
 const canNotify=()=>"Notification" in window;
 let swReg=null;
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").then(r=>{swReg=r}).catch(()=>{});
@@ -1158,14 +1178,16 @@ function orders(){
  const sec=(t,a)=>a.length?`<section class="grp"><h2>${t}<span>${a.length}</span></h2>${a.map(card).join("")}</section>`:"";
 return `${langBar(tlang())}${cSeg()}${coCard()}<section class="hero"><p class="hi">${greet()}!</p><h1>${open.length?t3(`${open.length} açıq sifariş · ${nOf} təklif`,`Open orders: ${open.length} · Offers: ${nOf}`,`Открытых заказов: ${open.length} · Предложений: ${nOf}`):t3("Hava limanı transferi sifariş edin","Book an airport transfer","Закажите трансфер из аэропорта")}</h1>
   <p class="lead">${t3("Sifarişinizi yazın, transfer şirkətləri qiymət təklif etsin, ən uyğununu seçin. Sürücü və maşın məlumatı sonra linkdə görünəcək.","Tell us about your trip, transfer companies send their prices, and you choose the best one. Driver and car details will appear in your link.","Опишите поездку — трансферные компании пришлют цены, а вы выберете лучшую. Данные водителя и машины появятся по ссылке.")}</p></section>
- <section class="box" style="margin-top:12px"><details ${L.length&&!D.address?"":"open"}><summary>+ ${t3("Yeni sifariş","New order","Новый заказ")}</summary><form id="fReq" class="reqf">
-  <label>${t3("Növ","Type","Тип")}<select name="type"><option value="arr">${t3("Qarşılama (hava limanı → ünvan)","Arrival (airport → address)","Встреча (аэропорт → адрес)")}</option><option value="dep" ${D.type==="dep"?"selected":""}>${t3("Yola salma (ünvan → hava limanı)","Departure (address → airport)","Проводы (адрес → аэропорт)")}</option></select></label>
+ <section class="box" style="margin-top:12px"><details ${L.length&&!D.address?"":"open"}><summary>+ ${t3("Yeni sifariş","New order","Новый заказ")}</summary><form id="fReq" class="reqf ttf" data-tt="${esc(["arr","dep","city","hour"].includes(D.type)?D.type:"arr")}">
+  <label>${t3("Növ","Type","Тип")}<select name="type" data-ttset>${[["arr",t3("Qarşılama (hava limanı → ünvan)","Arrival (airport → address)","Встреча (аэропорт → адрес)")],["dep",t3("Yola salma (ünvan → hava limanı)","Departure (address → airport)","Проводы (адрес → аэропорт)")],["city",t3("Şəhərdaxili (ünvan → ünvan)","City ride (address → address)","По городу (адрес → адрес)")],["hour",t3("Saatlıq maşın (tur, iş günü)","Car by the hour (tour, business day)","Машина на часы (тур, рабочий день)")]].map(([k,l])=>`<option value="${k}" ${D.type===k?"selected":""}>${l}</option>`).join("")}</select></label>
   <label>${t3("Tarix","Date","Дата")}<input type="date" name="date" min="${todayStr()}" value="${esc(D.date&&D.date>=todayStr()?D.date:todayStr())}" required></label>
-  <label>${t3("Eniş / uçuş vaxtı","Landing / departure time","Время посадки / вылета")}<input type="time" name="sched" value="${esc(D.sched||"")}" required></label>
-  <label>${t3("Reys nömrəsi","Flight number","Номер рейса")}<input name="flight" maxlength="10" placeholder="J2 61"></label>
-  <label>${t3("Haradan / haraya uçuş","Flying from / to","Откуда / куда летите")}<input name="city" maxlength="40" placeholder="${t3("İstanbul","Istanbul","Стамбул")}"></label>
+  <label><span class="k-air">${t3("Eniş / uçuş vaxtı","Landing / departure time","Время посадки / вылета")}</span><span class="k-ch">${t3("Götürmə vaxtı","Pickup time","Время подачи")}</span><input type="time" name="sched" value="${esc(D.sched||"")}" required></label>
+  <label class="k-air">${t3("Reys nömrəsi","Flight number","Номер рейса")}<input name="flight" maxlength="10" placeholder="J2 61"></label>
+  <label class="k-air">${t3("Haradan / haraya uçuş","Flying from / to","Откуда / куда летите")}<input name="city" maxlength="40" placeholder="${t3("İstanbul","Istanbul","Стамбул")}"></label>
+  <label class="k-hour">${t3("Müddət","Duration","Длительность")}<select name="hours">${[2,3,4,5,6,8,10,12,14].map(h=>`<option value="${h}" ${h===8?"selected":""}>${h} ${t3("saat","hours","ч.")}</option>`).join("")}</select></label>
   <label>${t3("Nəfər / baqaj","Passengers / bags","Пассажиры / багаж")}<span style="display:flex;gap:6px"><input name="pax" type="number" min="1" max="60" value="${esc(D.pax||1)}" style="flex:1" aria-label="${t3("Nəfər","Passengers","Пассажиры")}"><input name="bags" type="number" min="0" max="60" value="1" style="flex:1" aria-label="${t3("Baqaj","Bags","Багаж")}"></span></label>
-  <label class="full">${t3("Otel / ünvan","Hotel / address","Отель / адрес")}<input name="address" required maxlength="120" value="${esc(D.address||"")}" placeholder="Hilton Baku, Azadlıq pr. 1"></label>
+  <label class="full"><span class="k-air">${t3("Otel / ünvan","Hotel / address","Отель / адрес")}</span><span class="k-ch">${t3("Götürmə ünvanı","Pickup address","Адрес подачи")}</span><input name="address" required maxlength="120" value="${esc(D.address||"")}" placeholder="Hilton Baku, Azadlıq pr. 1"></label>
+  <label class="full k-ch"><span class="k-city">${t3("Haraya","Destination","Куда")}</span><span class="k-hour">${t3("Marşrut (könüllü)","Route (optional)","Маршрут (необяз.)")}</span><input name="dest" maxlength="160" placeholder="${t3("Qobustan, palçıq vulkanları","Gobustan, mud volcanoes","Гобустан, грязевые вулканы")}"></label>
   <label>${t3("Ad, soyad","Full name","Имя, фамилия")}<input name="name" required maxlength="80" value="${esc(last.name||"")}" autocomplete="name"></label>
   <label>Telefon / WhatsApp<input name="phone" type="tel" required maxlength="25" value="${esc(last.phone||"")}" placeholder="+994…" autocomplete="tel"></label>
   <label class="full">${t3("Qeyd","Note","Комментарий")}<textarea name="note" maxlength="300" placeholder="${t3("Uşaq oturacağı, böyük baqaj, gecə uçuşu…","Child seat, large luggage, night flight…","Детское кресло, большой багаж, ночной рейс…")}"></textarea></label>
@@ -1273,7 +1295,7 @@ function report(){
 function exportCSV(){
  const q=v=>{v=v==null?"":String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
  const head=["Tarix","Vaxt","Növ","Müştəri","Telefon","Reys","Şəhər","Ünvan","Nəfər","Baqaj","Sürücü","Maşın","Status","Qiymət (AZN)","Qeyd"];
- const rows=S.rData.map(t=>{const v=S.vehicles.find(x=>x.id===t.vehicleId);return [t.date,t.sched,t.type==="arr"?"Qarşılama":"Yola salma",t.name,t.phone,t.flight,t.city,t.address,t.pax,t.bags,dName(t.driverId),v?`${v.model} ${v.plate}`:"",ST[t.status]||t.status,t.price??"",t.note]});
+ const rows=S.rData.map(t=>{const v=S.vehicles.find(x=>x.id===t.vehicleId);return [t.date,t.sched,TYA[t.type]||t.type,t.name,t.phone,t.flight,t.city,t.address,t.pax,t.bags,dName(t.driverId),v?`${v.model} ${v.plate}`:"",ST[t.status]||t.status,t.price??"",t.note]});
  const csv="\ufeff"+[head,...rows].map(r=>r.map(q).join(";")).join("\r\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`arrivo-hesabat-${S.rMonth}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 function grpSuggest(list){
@@ -1306,15 +1328,15 @@ function installBar(){
 let trackCode="",rateN=0,trackGo=null;
 const TL={
  az:{hi:"Salam",cancF:"Reysiniz ləğv edilib, sizinlə əlaqə saxlayacağıq.",fl:"reysi",land:"eniş",delay:"gecikmə nəzərə alınıb",pick:"Sizi {t}-da götürəcəyik",dep:"uçuş",drv:"Sürücünüz",noDrv:"Sürücü məlumatı tezliklə burada görünəcək.",canc:"Bu transfer ləğv edilib.",
-  sa:["Transfer təsdiqləndi","Sürücü hava limanına yoldadır","Sürücü sizi gəliş zalında gözləyir","Yoldasınız: {a}","Çatdınız, xoş istirahətlər!"],sd:["Transfer təsdiqləndi","Sürücü sizə tərəf yoldadır","Sürücü ünvandadır, sizi gözləyir","Hava limanına yoldasınız","Çatdınız, uğurlu uçuş!"],
+  sa:["Transfer təsdiqləndi","Sürücü hava limanına yoldadır","Sürücü sizi gəliş zalında gözləyir","Yoldasınız: {a}","Çatdınız, xoş istirahətlər!"],sd:["Transfer təsdiqləndi","Sürücü sizə tərəf yoldadır","Sürücü ünvandadır, sizi gözləyir","Hava limanına yoldasınız","Çatdınız, uğurlu uçuş!"],sc:["Transfer təsdiqləndi","Sürücü sizə tərəf yoldadır","Sürücü ünvandadır, sizi gözləyir","Yoldasınız","Səfər tamamlandı, xoş günlər!"],hrs:"{h} saat",
   thx:"Təşəkkür edirik!",rate:"Səfərinizi qiymətləndirin",rateN:"Rəyiniz digər müştərilərə şirkət seçməkdə kömək edəcək.",star:"ulduz",rateTx:"Şərh (istəyə bağlı): sürücü, maşın, vaxt…",send:"Göndər",sign:"Gəliş zalından çıxanda sürücü adınız yazılmış lövhə ilə sizi gözləyəcək.",call:"Sürücüyə zəng et",
   nf:"Transfer tapılmadı və ya linkin vaxtı bitib.",nos:"Sistem hələ qurulmayıb.",atAp:"Sürücü hava limanındadır",toAp:"Hava limanına təxminən {m} dəq qalıb",here:"Sürücü yerindədir, sizi gözləyir",live:"Sürücünün canlı yeri",now:"indicə yeniləndi",ago:"{m} dəq əvvəl",priv:"Məxfilik siyasəti"},
  en:{hi:"Hello",cancF:"Your flight has been cancelled. We will contact you.",fl:"Flight",land:"landing",delay:"delay taken into account",pick:"We will pick you up at {t}",dep:"flight",drv:"Your driver",noDrv:"Driver details will appear here soon.",canc:"This transfer has been cancelled.",
-  sa:["Transfer confirmed","Driver is on the way to the airport","Driver is waiting for you in the arrivals hall","On the way: {a}","You have arrived. Enjoy your stay!"],sd:["Transfer confirmed","Driver is on the way to you","Driver is at your address, waiting for you","On the way to the airport","You have arrived. Have a good flight!"],
+  sa:["Transfer confirmed","Driver is on the way to the airport","Driver is waiting for you in the arrivals hall","On the way: {a}","You have arrived. Enjoy your stay!"],sd:["Transfer confirmed","Driver is on the way to you","Driver is at your address, waiting for you","On the way to the airport","You have arrived. Have a good flight!"],sc:["Transfer confirmed","Your driver is on the way to you","Your driver is at the address, waiting for you","On the way","Trip completed, have a great day!"],hrs:"{h} hours",
   thx:"Thank you!",rate:"Rate your trip",rateN:"Your review helps other travellers choose a company.",star:"stars",rateTx:"Comment (optional): driver, car, timing…",send:"Send",sign:"When you leave the arrivals hall, your driver will be waiting with a sign showing your name.",call:"Call the driver",
   nf:"Transfer not found or the link has expired.",nos:"The system is not set up yet.",atAp:"Driver is at the airport",toAp:"About {m} min to the airport",here:"Driver is here, waiting for you",live:"Driver's live location",now:"just updated",ago:"{m} min ago",priv:"Privacy policy"},
  ru:{hi:"Здравствуйте",cancF:"Ваш рейс отменён. Мы свяжемся с вами.",fl:"Рейс",land:"посадка",delay:"с учётом задержки",pick:"Мы заберём вас в {t}",dep:"вылет",drv:"Ваш водитель",noDrv:"Данные водителя скоро появятся здесь.",canc:"Этот трансфер отменён.",
-  sa:["Трансфер подтверждён","Водитель едет в аэропорт","Водитель ждёт вас в зале прилёта","В пути: {a}","Вы приехали. Хорошего отдыха!"],sd:["Трансфер подтверждён","Водитель едет к вам","Водитель на месте, ждёт вас","Едем в аэропорт","Вы приехали. Хорошего полёта!"],
+  sa:["Трансфер подтверждён","Водитель едет в аэропорт","Водитель ждёт вас в зале прилёта","В пути: {a}","Вы приехали. Хорошего отдыха!"],sd:["Трансфер подтверждён","Водитель едет к вам","Водитель на месте, ждёт вас","Едем в аэропорт","Вы приехали. Хорошего полёта!"],sc:["Трансфер подтверждён","Водитель едет к вам","Водитель на месте и ждёт вас","Вы в пути","Поездка завершена, хорошего дня!"],hrs:"{h} ч.",
   thx:"Спасибо!",rate:"Оцените поездку",rateN:"Ваш отзыв поможет другим путешественникам выбрать компанию.",star:"звёзд",rateTx:"Комментарий (необязательно): водитель, машина, время…",send:"Отправить",sign:"При выходе из зала прилёта водитель будет ждать вас с табличкой с вашим именем.",call:"Позвонить водителю",
   nf:"Трансфер не найден или срок ссылки истёк.",nos:"Система ещё не настроена.",atAp:"Водитель в аэропорту",toAp:"До аэропорта примерно {m} мин",here:"Водитель на месте, ждёт вас",live:"Местоположение водителя",now:"только что",ago:"{m} мин назад",priv:"Политика конфиденциальности"}};
 const tlang=()=>{let l="";try{l=localStorage.getItem("arrivo_lang")||""}catch(e){}if(TL[l])return l;const n=(navigator.language||"").slice(0,2).toLowerCase();return n==="az"||n==="tr"?"az":n==="ru"||n==="uk"||n==="be"||n==="kk"?"ru":"en"};
