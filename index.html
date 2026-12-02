@@ -528,6 +528,10 @@ body.chat-on{overflow:hidden}
 .tk-send{width:46px;height:46px;border-radius:50%;border:0;background:#ffffff26;color:#fff;font-size:18px;cursor:pointer}
 .tk-say{display:block;border:0;background:none;color:#3D4AA8;font:inherit;font-size:13px;font-weight:600;padding:4px 0 0;cursor:pointer}
 @media(prefers-reduced-motion:reduce){.tk-big.on{animation:none}}
+.tk-lvl{--lvl:0;display:grid;place-items:center;height:76px;margin:0 0 8px}
+.tk-lvl span{width:56px;height:56px;border-radius:50%;background:#12925c;box-shadow:0 0 0 calc(var(--lvl)*26px) rgba(18,146,92,.35);transition:box-shadow .08s}
+.tk-lvl.on span{background:#FF7A59;box-shadow:0 0 0 calc(var(--lvl)*26px) rgba(255,122,89,.35)}
+.tk-lvl.off span{background:#6B7095;box-shadow:none}
 </style>
 </head>
 <body>
@@ -1664,7 +1668,7 @@ function tkChan(code){if(!sb||!code||!sb.channel)return null;if(tkSubs[code])ret
 function tkSend(o){if(!TALK||TALK.demo)return;const ch=tkChan(TALK.code);try{ch&&ch.send&&ch.send({type:"broadcast",event:"t",payload:{...o,from:TALK.side,cid:TALK.cid}})}catch(e){}}
 function tkU(a,e,r){return ({az:a,en:e,ru:r})[TALK&&TALK.ui]||e}
 function tkStart(o){/* o:{code,side,ui,name,incoming?,cid?,demo?} */
- if(!chSR&&!o.demo){toast(({az:"Bu brauzer səsi tanımır. Telefonda Chrome ilə açın.",ru:"Этот браузер не распознаёт речь. Откройте в Chrome."})[o.ui]||"This browser can't recognise speech. Please open in Chrome.");return}
+
  tkStop(true);closeChat();
  TALK={...o,lang:chatLang(o.side),lines:[],state:o.incoming?"ringing":"calling",muted:false,speaking:false,cid:o.cid||Math.random().toString(36).slice(2,10),t0:0};
  const el=document.createElement("div");el.id="talk";el.className="talk";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",o.name);
@@ -1673,22 +1677,48 @@ function tkStart(o){/* o:{code,side,ui,name,incoming?,cid?,demo?} */
  try{speechSynthesis.getVoices()}catch(e){}
  if(TALK.demo){TALK.state="live";TALK.t0=Date.now();setTimeout(()=>tkOn(null,{type:"line",from:"g",lang:"ar",text:"مرحبا، أنا عند المخرج 2. أين أنت؟"}),1500)}
  else if(o.incoming){tkRing(true)}
- else{tkChan(o.code);const c=TALK;let n=0;const ring=()=>{if(TALK!==c||c.state!=="calling")return;if(++n>15){c.state="noanswer";tkDraw();return}tkSend({type:"ring",lang:c.lang,name:c.myName||""});c.rt=setTimeout(ring,3000)};setTimeout(ring,700)}
+ else{tkChan(o.code);tkMicStart();const c=TALK;let n=0;const ring=()=>{if(TALK!==c||c.state!=="calling")return;if(++n>15){c.state="noanswer";tkDraw();return}tkSend({type:"ring",lang:c.lang,name:c.myName||""});c.rt=setTimeout(ring,3000)};setTimeout(ring,700)}
  tkDraw();TALK.tick=setInterval(()=>{if(TALK&&TALK.state==="live"){const s=$("#tkTime");if(s)s.textContent=tkClock()}},1000)}
 function tkClock(){const s=Math.max(0,Math.floor((Date.now()-TALK.t0)/1000));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
 function tkRing(on){clearInterval(tkRing.iv);if(!on)return;const beep=()=>{try{navigator.vibrate&&navigator.vibrate([400,200,400])}catch(e){}try{const a=audioCtx();if(!a)return;const t=a.currentTime;for(const [f,d] of [[784,0],[988,.18],[784,.6],[988,.78]]){const o=a.createOscillator(),g=a.createGain();o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.35,t+d+.02);g.gain.linearRampToValueAtTime(0,t+d+.16);o.connect(g);g.connect(a.destination);o.start(t+d);o.stop(t+d+.17)}}catch(e){}};beep();tkRing.iv=setInterval(beep,2200)}
 let AUDIO_CTX=null;function audioCtx(){try{AUDIO_CTX=AUDIO_CTX||new (window.AudioContext||window.webkitAudioContext)();if(AUDIO_CTX.state==="suspended")AUDIO_CTX.resume();return AUDIO_CTX}catch(e){return null}}
 document.addEventListener("pointerdown",()=>{audioCtx();try{if(!audioCtx.tts){audioCtx.tts=1;const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}}catch(e){}},{capture:true,passive:true});
-function tkStop(silent){if(!TALK)return;const c=TALK;clearTimeout(c.rt);clearInterval(c.tick);tkRing(false);c.state="ended";try{c.rec&&c.rec.abort()}catch(e){}try{speechSynthesis.cancel()}catch(e){}
+function tkStop(silent){if(!TALK)return;const c=TALK;clearTimeout(c.rt);clearInterval(c.tick);tkRing(false);c.state="ended";tkMicStop(c);try{speechSynthesis.cancel()}catch(e){}
  if(!silent)tkSend({type:"end"});TALK=null;document.getElementById("talk")?.remove();if(!CH)document.body.classList.remove("chat-on")}
-function tkLive(){if(!TALK)return;tkRing(false);clearTimeout(TALK.rt);TALK.state="live";TALK.t0=Date.now();tkDraw()}
-function tkListen(){const c=TALK;if(!c||c.state!=="live"||c.rec||!chSR)return;
- try{speechSynthesis.cancel()}catch(e){}try{azAudio&&azAudio.pause()}catch(e){}c.speaking=false;
- const r=new chSR();r.lang=SRL[c.lang]||"en-US";r.continuous=false;r.interimResults=true;r.maxAlternatives=1;c.rec=r;c.err="";let fin="",sent=false;
- r.onresult=ev=>{let tmp="";fin="";for(let i=0;i<ev.results.length;i++){const x=ev.results[i];if(x.isFinal)fin+=x[0].transcript;else tmp+=x[0].transcript}const h=$("#tkHeard");if(h)h.textContent=(fin+" "+tmp).trim()};
- r.onerror=ev=>{const m={"not-allowed":tkU("Mikrofona icazə yoxdur. Ünvan sətrindəki 🔒 işarəsinə basın → İcazələr → Mikrofon → İcazə ver.","Microphone is blocked. Tap the 🔒 in the address bar → Permissions → Microphone → Allow.","Микрофон заблокирован. Нажмите 🔒 в адресной строке → Разрешения → Микрофон → Разрешить."),"service-not-allowed":tkU("Bu brauzer səsi tanımağa icazə vermir. Chrome-da açın.","This browser does not allow speech recognition. Open in Chrome.","Этот браузер не разрешает распознавание речи. Откройте в Chrome."),"language-not-supported":tkU("Telefon bu dildə danışığı tanımır. Aşağıda yazaraq göndərin.","Your phone can't recognise this language. Type below instead.","Телефон не распознаёт этот язык. Напишите ниже."),"no-speech":tkU("Səs eşidilmədi. Düyməyə basıb yenidən danışın.","No speech heard. Tap the button and speak again.","Речь не услышана. Нажмите кнопку и говорите снова."),"audio-capture":tkU("Mikrofon tapılmadı və ya başqa tətbiq istifadə edir.","No microphone found, or another app is using it.","Микрофон не найден или занят другим приложением."),"network":tkU("İnternet zəifdir, yenidən cəhd edin.","Weak connection, please try again.","Слабое соединение, попробуйте снова.")}[ev.error];c.err=m||(tkU("Xəta: ","Error: ","Ошибка: ")+ev.error)};
- r.onend=()=>{if(c.rec===r)c.rec=null;const t=fin.trim();if(t&&!sent&&TALK===c){sent=true;tkLine(t)}else tkDraw(true)};
- try{r.start()}catch(e){c.rec=null;c.err=String(e.message||e)}tkDraw(true)}
+function tkLive(){if(!TALK)return;tkRing(false);clearTimeout(TALK.rt);TALK.state="live";TALK.t0=Date.now();tkDraw();tkMicStart()}
+/* Mikrofon: əllər sərbəst. Səs gəlir → yazırıq, susanda → serverdə tanınır (ElevenLabs Scribe) */
+async function tkMicStart(){const c=TALK;if(!c||c.stream||c.demo)return true;
+ if(!navigator.mediaDevices||!window.MediaRecorder){c.err=tkU("Bu brauzer səs yazmağı dəstəkləmir. Chrome və ya Safari ilə açın.","This browser can't record audio. Open in Chrome or Safari.","Этот браузер не записывает звук. Откройте в Chrome или Safari.");tkDraw(true);return false}
+ try{c.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+ catch(e){c.err=tkU("Mikrofona icazə yoxdur. Ünvan sətrindəki 🔒 → İcazələr → Mikrofon → İcazə ver, sonra səhifəni yeniləyin.","Microphone is blocked. Tap 🔒 in the address bar → Permissions → Microphone → Allow, then reload.","Микрофон заблокирован. Нажмите 🔒 → Разрешения → Микрофон → Разрешить и обновите страницу.");tkDraw(true);return false}
+ if(TALK!==c){c.stream.getTracks().forEach(t=>t.stop());return false}
+ const ac=audioCtx();if(ac){const src=ac.createMediaStreamSource(c.stream),an=ac.createAnalyser();an.fftSize=1024;src.connect(an);c.an=an;c.buf=new Float32Array(an.fftSize)}
+ c.floor=.01;c.loudN=0;c.vad=setInterval(()=>tkVad(c),60);c.err="";tkDraw(true);return true}
+function tkMicStop(c){clearInterval(c.vad);try{c.rec&&c.rec.state!=="inactive"&&(c.drop=true,c.rec.stop())}catch(e){}try{c.stream&&c.stream.getTracks().forEach(t=>t.stop())}catch(e){}c.stream=null;c.rec=null}
+function tkVad(c){if(TALK!==c||c.state!=="live"||!c.an){return}
+ c.an.getFloatTimeDomainData(c.buf);let sum=0;for(const v of c.buf)sum+=v*v;const rms=Math.sqrt(sum/c.buf.length),now=Date.now();
+ const dot=$("#tkLvl");if(dot)dot.style.setProperty("--lvl",Math.min(1,rms*12).toFixed(2));
+ const blocked=c.muted||c.speaking||now<(c.quietUntil||0);
+ if(blocked){if(c.rec){c.drop=true;try{c.rec.stop()}catch(e){}c.rec=null;tkDraw(true)}c.loudN=0;return}
+ if(!c.rec&&rms<c.floor*2.5)c.floor=Math.max(.004,c.floor*.97+rms*.03);
+ const th=Math.max(.018,c.floor*3),loud=rms>th;
+ if(!c.rec){if(loud){if(++c.loudN>=3)tkRecStart(c)}else c.loudN=0;return}
+ if(loud)c.lastLoud=now;
+ if(now-c.lastLoud>900||now-c.recT0>15000){const r=c.rec;c.rec=null;try{r.stop()}catch(e){}tkDraw(true)}}
+function tkRecStart(c){const types=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"];const mt=types.find(t=>{try{return MediaRecorder.isTypeSupported(t)}catch(e){return false}})||"";
+ let r;try{r=mt?new MediaRecorder(c.stream,{mimeType:mt}):new MediaRecorder(c.stream)}catch(e){c.err=String(e.message||e);return}
+ const parts=[];c.drop=false;r.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
+ const t0=Date.now();r.onstop=()=>{const drop=c.drop;c.drop=false;const dur=Date.now()-t0;if(drop||dur<700||TALK!==c)return;tkUpload(c,new Blob(parts,{type:r.mimeType||mt||"audio/webm"}))};
+ c.rec=r;c.recT0=t0;c.lastLoud=t0;c.loudN=0;try{r.start()}catch(e){c.rec=null}tkDraw(true)}
+async function tkUpload(c,blob){c.pending=(c.pending||0)+1;tkDraw(true);
+ try{const ext=/mp4/.test(blob.type)?"m4a":/ogg/.test(blob.type)?"ogg":"webm",fd=new FormData();fd.append("file",blob,"speech."+ext);fd.append("lang",c.lang);if(c.side==="g")fd.append("code",c.code);
+  let tok=CONFIG.SUPABASE_ANON_KEY;if(c.side==="d"){try{const {data:{session}}=await sb.auth.getSession();if(session)tok=session.access_token}catch(e){}}
+  const r=await fetch(CONFIG.SUPABASE_URL+"/functions/v1/stt",{method:"POST",headers:{Authorization:"Bearer "+tok,apikey:CONFIG.SUPABASE_ANON_KEY},body:fd});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){c.err=r.status===503?tkU("Səs tanıma hələ qoşulmayıb.","Speech recognition is not set up yet.","Распознавание речи ещё не подключено."):r.status===429?tkU("Çox tez-tez danışırsınız, bir az gözləyin.","Too many messages, please wait a moment.","Слишком часто, подождите немного."):tkU("Səs tanınmadı, yenidən deyin və ya yazın.","Couldn't recognise that. Say it again or type.","Не удалось распознать. Повторите или напишите.")}
+  else if(j.text&&TALK===c){c.err="";tkLine(j.text)}}
+ catch(e){c.err=tkU("İnternet zəifdir, yenidən deyin.","Weak connection, please say it again.","Слабое соединение, повторите.")}
+ c.pending--;if(TALK===c)tkDraw(true)}
 function tkLine(text){const c=TALK;if(!c)return;const id=Date.now()+Math.random();c.lines.push({mine:true,text,lang:c.lang,id});tkSend({type:"line",lang:c.lang,text});
  const h=$("#tkHeard");if(h)h.textContent="";tkDraw(true);
  if(c.demo&&!c.replied){c.replied=true;setTimeout(()=>tkOn(null,{type:"line",from:"g",lang:"ar",text:"حسنا، شكرا. سأنتظر هنا"}),2500)}
@@ -1700,32 +1730,33 @@ async function tkOn(code,p){
  if(p.type==="ring"){if(c.state==="calling"){/* ikisi eyni anda zəng etdi */if(c.side==="d"){c.cid=p.cid;tkSend({type:"accept"});tkLive()}}return}
  if(p.type==="accept"&&c.state==="calling"){tkLive();return}
  if(p.type==="decline"&&c.state==="calling"){c.state="declined";clearTimeout(c.rt);tkDraw();return}
- if(p.type==="end"){if(c.state==="ringing"){tkStop(true);return}c.state="hung";try{c.rec&&c.rec.abort()}catch(e){}try{speechSynthesis.cancel()}catch(e){}tkDraw();return}
+ if(p.type==="end"){if(c.state==="ringing"){tkStop(true);return}c.state="hung";tkMicStop(c);try{speechSynthesis.cancel()}catch(e){}tkDraw();return}
  if(p.type==="line"&&c.state==="live"&&p.text){const ln={mine:false,text:String(p.text).slice(0,500),lang:p.lang||"en",tr:null,id:Date.now()+Math.random()};c.lines.push(ln);tkDraw(true);
   ln.tr=ln.lang===c.lang?ln.text:(await trx(ln.text,ln.lang,c.lang))||ln.text;if(TALK!==c)return;tkDraw(true);
-  if(c.rec)return;c.speaking=true;tkDraw(true);
-  tkSay(ln.tr,c.lang,()=>{if(TALK!==c)return;c.speaking=false;tkDraw(true)})}}
+  c.speaking=true;tkDraw(true);
+  tkSay(ln.tr,c.lang,()=>{if(TALK!==c)return;c.speaking=false;c.quietUntil=Date.now()+600;tkDraw(true)})}}
 function tkWho(code,p){
  if(trackCode&&code===trackCode)return {code,side:"g",ui:tlang(),name:trackData&&trackData.driver?String(trackData.driver).split(" ")[0]:"Arrivo"};
  const t=(S.transfers||[]).find(x=>x.code===code);if(t)return {code,side:"d",ui:"az",name:t.name,tid:t.id};return null}
-function tkStatus(c){return c.rec?tkU("Dinləyirəm… danışın, bitirəndə düyməyə yenidən basın","Listening… speak, then tap the button again","Слушаю… говорите, затем нажмите кнопку ещё раз"):c.speaking?tkU("Tərcümə oxunur…","Playing translation…","Озвучивается перевод…"):c.err||tkU("Danışmaq üçün düyməyə basın","Tap the button to speak","Нажмите кнопку, чтобы говорить")}
+function tkStatus(c){return c.err&&!c.rec?c.err:c.muted?tkU("Mikrofon bağlıdır","Microphone off","Микрофон выключен"):c.rec?tkU("Eşidirəm… cümləni bitirib bir an susun","Listening… pause briefly when you finish","Слушаю… сделайте паузу в конце фразы"):c.pending?tkU("Tanınır və tərcümə olunur…","Recognising and translating…","Распознаём и переводим…"):c.speaking?tkU("Tərcümə oxunur…","Playing translation…","Озвучивается перевод…"):!c.stream?tkU("Mikrofon qoşulur…","Connecting microphone…","Подключаем микрофон…"):tkU("Danışın — sizi eşidirəm","Go ahead and speak","Говорите — я слушаю")}
+function tkStatusOld(c){return c.rec?"":c.speaking?tkU("Tərcümə oxunur…","Playing translation…","Озвучивается перевод…"):c.err||tkU("Danışmaq üçün düyməyə basın","Tap the button to speak","Нажмите кнопку, чтобы говорить")}
 function tkDraw(listOnly){const el=$("#talk");if(!el||!TALK)return;const c=TALK;
  const st={calling:tkU("Zəng edilir…","Calling…","Вызов…"),ringing:tkU("Zəng edir","is calling you","звонит вам"),live:"",noanswer:tkU("Cavab vermədi. Səhifəsi bağlı ola bilər, mesaj yazın.","No answer. Their page may be closed. Send a message instead.","Нет ответа. Возможно, страница закрыта. Напишите сообщение."),declined:tkU("Zəngi rədd etdi.","Call declined.","Звонок отклонён."),hung:tkU("Danışıq bitdi.","Call ended.","Разговор завершён.")}[c.state];
  const lines=c.lines.slice(-12).map(l=>l.mine?`<div class="tk-l me" dir="auto">${esc(l.text)}</div>`:`<div class="tk-l them"><p dir="auto">${l.tr==null?`<span class="mut">${tkU("Tərcümə olunur…","Translating…","Перевод…")}</span>`:esc(l.tr)}</p>${l.tr!=null&&l.lang!==c.lang?`<span class="ch-o" dir="auto">${esc(CL[l.lang]||l.lang)}: ${esc(l.text)}</span>`:""}${l.tr!=null?`<button type="button" class="tk-say" data-tksay="${l.id}">🔊 ${tkU("Yenidən dinlə","Play again","Повторить")}</button>`:""}</div>`).join("");
- const micLbl=c.rec?tkU("■ Bitir və göndər","■ Stop and send","■ Стоп и отправить"):tkU("🎤 Bas və danış","🎤 Tap to speak","🎤 Нажмите и говорите");
- if(listOnly&&$("#tkList")){const L=$("#tkList");L.innerHTML=lines||tkHint();L.scrollTop=L.scrollHeight;const m=$("#tkMic");if(m){m.classList.toggle("on",!!c.rec);m.textContent=micLbl}const s=$("#tkSt");if(s){s.textContent=tkStatus(c);s.classList.toggle("err",!!c.err&&!c.rec)}if(!c.rec){const h=$("#tkHeard");if(h)h.textContent=""}return}
+ const micLbl=c.muted?tkU("🎤 Mikrofonu aç","🎤 Unmute","🎤 Включить микрофон"):tkU("🔇 Səssiz et","🔇 Mute","🔇 Выключить микрофон");
+ if(listOnly&&$("#tkList")){const L=$("#tkList");L.innerHTML=lines||tkHint();L.scrollTop=L.scrollHeight;const m=$("#tkMic");if(m){m.textContent=micLbl;m.setAttribute("aria-pressed",String(!!c.muted))}const lv=$("#tkLvl");if(lv){lv.classList.toggle("on",!!c.rec);lv.classList.toggle("off",!!c.muted||!c.stream)}const s=$("#tkSt");if(s){s.textContent=tkStatus(c);s.classList.toggle("err",!!c.err&&!c.rec)}if(!c.rec){const h=$("#tkHeard");if(h)h.textContent=""}return}
  el.innerHTML=`<div class="tk-box"><div class="tk-h"><div class="tk-av">${av(c.name,"xl")}</div><b>${esc(c.name)}</b>
   <span class="tk-sub">${c.state==="live"?`<span id="tkTime">${tkClock()}</span> · ${tkU("tərcüməli zəng","translated call","звонок с переводом")}`:esc(st)}</span>
   <label class="tk-lang"><span>${tkU("Mənim dilim","My language","Мой язык")}</span><select id="tkLang">${Object.entries(CL).map(([k,v])=>`<option value="${k}" ${k===c.lang?"selected":""}>${v}</option>`).join("")}</select></label></div>
   ${c.state==="live"?`<div class="tk-list" id="tkList" aria-live="polite">${lines||tkHint()}</div><p class="tk-heard" id="tkHeard" dir="auto"></p><p class="tk-st${c.err?" err":""}" id="tkSt">${esc(tkStatus(c))}</p>
-   <button type="button" class="tk-b mic tk-big ${c.rec?"on":""}" id="tkMic">${micLbl}</button>
+   <div class="tk-lvl ${c.rec?"on":""} ${c.muted||!c.stream?"off":""}" id="tkLvl" aria-hidden="true"><span></span></div>
    <form id="tkF" class="tk-f"><input id="tkIn" maxlength="300" autocomplete="off" dir="auto" placeholder="${esc(tkU("və ya yazın…","or type…","или напишите…"))}" aria-label="${esc(tkU("Mesaj","Message","Сообщение"))}"><button class="tk-send" aria-label="${esc(tkU("Göndər","Send","Отправить"))}">➤</button></form>`:`<div class="tk-list"></div>`}
   <div class="tk-acts">${c.state==="ringing"?`<button type="button" class="tk-b no" id="tkNo">${tkU("Rədd et","Decline","Отклонить")}</button><button type="button" class="tk-b yes" id="tkYes">${tkU("Qəbul et","Accept","Принять")}</button>`
-   :c.state==="live"?`<button type="button" class="tk-b no" id="tkEnd">${tkU("Zəngi bitir","End call","Завершить звонок")}</button>`
+   :c.state==="live"?`<button type="button" class="tk-b" id="tkMic" aria-pressed="${!!c.muted}">${micLbl}</button><button type="button" class="tk-b no" id="tkEnd">${tkU("Bitir","End","Завершить")}</button>`
    :c.state==="calling"?`<button type="button" class="tk-b no" id="tkEnd">${tkU("Ləğv et","Cancel","Отменить")}</button>`
    :`<button type="button" class="tk-b" id="tkChat">${tkU("Mesaj yaz","Send a message","Написать")}</button><button type="button" class="tk-b no" id="tkClose">${tkU("Bağla","Close","Закрыть")}</button>`}</div></div>`;
  const L=$("#tkList");if(L)L.scrollTop=L.scrollHeight}
-function tkHint(){return `<p class="ch-empty">${tkU("Yaşıl düyməyə basın, bir cümlə deyin və yenidən basın. Sözləriniz tərcümə olunub qarşı tərəfin telefonunda səslə oxunacaq.","Tap the green button, say one sentence, then tap again. Your words will be translated and read aloud on the other phone.","Нажмите зелёную кнопку, скажите фразу и нажмите ещё раз. Ваши слова переведут и озвучат на другом телефоне.")}</p>`}
+function tkHint(){return `<p class="ch-empty">${tkU("Adi telefon kimi danışın. Hər cümlədən sonra bir an susun: sözləriniz tərcümə olunub qarşı tərəfə onun dilində səslə çatacaq.","Talk like a normal call. Pause briefly after each sentence: your words are translated and spoken to the other person in their language.","Говорите как обычно. После каждой фразы делайте короткую паузу: ваши слова переведут и озвучат собеседнику на его языке.")}</p>`}
 function tkClick(e){const b=e.target.closest("button");if(!b||!TALK)return;const c=TALK;
  if(b.id==="tkYes"){audioCtx();try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}catch(x){}tkSend({type:"accept"});tkLive();return}
  if(b.id==="tkNo"&&c.state==="ringing"){tkSend({type:"decline"});tkStop(true);return}
@@ -1733,7 +1764,7 @@ function tkClick(e){const b=e.target.closest("button");if(!b||!TALK)return;const
  if(b.id==="tkClose"){tkStop(true);return}
  if(b.id==="tkChat"){const o={...c};tkStop(true);o.side==="g"?openChat({side:"g",code:o.code,ui:o.ui,title:o.name}):o.tid&&openChat({side:"d",id:o.tid,ui:"az",title:o.name});return}
  if(b.dataset.tksay){const l=c.lines.find(x=>String(x.id)===b.dataset.tksay);if(l&&l.tr){c.speaking=true;tkDraw(true);tkSay(l.tr,c.lang,()=>{if(TALK!==c)return;c.speaking=false;tkDraw(true)})}return}
- if(b.id==="tkMic"){if(c.rec){try{c.rec.stop()}catch(x){}return}tkListen()}}
+ if(b.id==="tkMic"){c.muted=!c.muted;if(!c.stream&&!c.muted)tkMicStart();tkDraw(true);return}}
 /* Sürücü bu günün aktiv transferlərinə qulaq asır ki, qonaq zəng edəndə eşitsin */
 function tkWatch(){if(!(me&&me.role==="driver"))return;const td=todayStr();for(const t of S.transfers||[])if(t.code&&t.driverId===me.driver_id&&t.date===td&&!["done","cancelled","noshow"].includes(t.status))tkChan(t.code)}
 /* Sürücü: oxunmamış mesajlar */
