@@ -1609,7 +1609,17 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&CH)closeChat()});
 let TALK=null;const tkSubs={};
 function voicesReady(){return new Promise(r=>{try{const v=speechSynthesis.getVoices();if(v.length)return r(v);speechSynthesis.addEventListener("voiceschanged",()=>r(speechSynthesis.getVoices()),{once:true});setTimeout(()=>r(speechSynthesis.getVoices()),1500)}catch(e){r([])}})}
 const sayWarned={};
-async function sayText(text,lang,done,ui){const vs=await voicesReady(),norm=x=>String(x||"").toLowerCase().replace("_","-"),pick=l=>vs.find(v=>norm(v.lang).startsWith(l));
+/* Azərbaycan səsi: sürücü/koordinator üçün buludda (ElevenLabs, Supabase "tts" funksiyası); alınmasa telefonun səsi */
+let azCloudOff=false,azAudio=null;
+async function azCloud(text){if(azCloudOff||!sb||!(me&&["driver","coordinator"].includes(me.role)))return null;
+ try{const {data:{session}}=await sb.auth.getSession();if(!session)return null;
+  const r=await fetch(CONFIG.SUPABASE_URL+"/functions/v1/tts",{method:"POST",headers:{Authorization:"Bearer "+session.access_token,apikey:CONFIG.SUPABASE_ANON_KEY,"content-type":"application/json"},body:JSON.stringify({text})});
+  if(!r.ok){if([403,404,503].includes(r.status))azCloudOff=true;return null}return URL.createObjectURL(await r.blob())}catch(e){return null}}
+async function sayText(text,lang,done,ui){
+ if(lang==="az"){const url=await azCloud(text);if(url){try{speechSynthesis.cancel()}catch(e){}try{azAudio&&azAudio.pause()}catch(e){}
+  const a=new Audio(url);azAudio=a;let fin=false;const end=()=>{if(fin)return;fin=true;URL.revokeObjectURL(url);done&&done()};a.onended=end;a.onerror=end;
+  try{await a.play();return true}catch(e){URL.revokeObjectURL(url);fin=true}}}
+ const vs=await voicesReady(),norm=x=>String(x||"").toLowerCase().replace("_","-"),pick=l=>vs.find(v=>norm(v.lang).startsWith(l));
  let v=pick(lang),t=text;if(!v&&lang==="az"){v=pick("tr");t=text.replace(/ə/g,"e").replace(/Ə/g,"E")}
  if(!v){if(!sayWarned[lang]){sayWarned[lang]=1;const n=CL[lang]||lang;toast(({az:`Telefonunuzda ${n} səsi yoxdur, tərcüməni ekranda oxuyun.`,ru:`На телефоне нет голоса для языка «${n}». Читайте перевод на экране.`})[ui]||`Your phone has no ${n} voice. Please read the translation on screen.`)}
   try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}done&&done();return false}
