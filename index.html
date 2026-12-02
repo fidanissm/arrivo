@@ -521,6 +521,13 @@ body.chat-on{overflow:hidden}
 .auth-tabs button[aria-selected="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .lmsg-ok{background:color-mix(in srgb,var(--green) 12%,transparent);color:var(--ink);border-radius:12px;padding:10px 12px}
 .lmsg-warn{background:color-mix(in srgb,var(--amber) 14%,transparent);color:var(--ink);border-radius:12px;padding:10px 12px}
+.tk-big{flex:none;width:100%;height:64px;border-radius:32px;font-size:19px;background:#12925c;margin-bottom:10px}
+.tk-big.on{background:#FF7A59;animation:tkp 1.4s infinite}
+.tk-st.err{color:#FFB3A3;font-weight:600}
+.tk-f{display:flex;gap:8px;margin-bottom:10px}.tk-f input{flex:1;min-width:0;height:46px;border-radius:23px;border:1px solid #ffffff33;background:#ffffff14;color:#fff;padding:0 16px;font:inherit;font-size:16px}.tk-f input::placeholder{color:#C8CCF0}
+.tk-send{width:46px;height:46px;border-radius:50%;border:0;background:#ffffff26;color:#fff;font-size:18px;cursor:pointer}
+.tk-say{display:block;border:0;background:none;color:#3D4AA8;font:inherit;font-size:13px;font-weight:600;padding:4px 0 0;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.tk-big.on{animation:none}}
 </style>
 </head>
 <body>
@@ -1661,25 +1668,27 @@ function tkStart(o){/* o:{code,side,ui,name,incoming?,cid?,demo?} */
  tkStop(true);closeChat();
  TALK={...o,lang:chatLang(o.side),lines:[],state:o.incoming?"ringing":"calling",muted:false,speaking:false,cid:o.cid||Math.random().toString(36).slice(2,10),t0:0};
  const el=document.createElement("div");el.id="talk";el.className="talk";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",o.name);
- document.body.appendChild(el);document.body.classList.add("chat-on");el.addEventListener("click",tkClick);
+ document.body.appendChild(el);document.body.classList.add("chat-on");el.addEventListener("click",tkClick);el.addEventListener("submit",e=>{if(e.target.id!=="tkF")return;e.preventDefault();const i=$("#tkIn"),t=i.value.trim();if(!t||!TALK)return;i.value="";tkLine(t)});
  el.addEventListener("change",e=>{if(e.target.id==="tkLang"){TALK.lang=e.target.value;try{localStorage.setItem("arrivo_cl_"+TALK.side,TALK.lang)}catch(x){}try{TALK.rec&&TALK.rec.abort()}catch(x){}tkDraw()}});
  try{speechSynthesis.getVoices()}catch(e){}
- if(TALK.demo){TALK.state="live";TALK.t0=Date.now();setTimeout(tkListen,300);setTimeout(()=>tkOn(null,{type:"line",from:"g",lang:"ar",text:"مرحبا، أنا عند المخرج 2. أين أنت؟"}),1500)}
+ if(TALK.demo){TALK.state="live";TALK.t0=Date.now();setTimeout(()=>tkOn(null,{type:"line",from:"g",lang:"ar",text:"مرحبا، أنا عند المخرج 2. أين أنت؟"}),1500)}
  else if(o.incoming){tkRing(true)}
  else{tkChan(o.code);const c=TALK;let n=0;const ring=()=>{if(TALK!==c||c.state!=="calling")return;if(++n>15){c.state="noanswer";tkDraw();return}tkSend({type:"ring",lang:c.lang,name:c.myName||""});c.rt=setTimeout(ring,3000)};setTimeout(ring,700)}
  tkDraw();TALK.tick=setInterval(()=>{if(TALK&&TALK.state==="live"){const s=$("#tkTime");if(s)s.textContent=tkClock()}},1000)}
 function tkClock(){const s=Math.max(0,Math.floor((Date.now()-TALK.t0)/1000));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
-function tkRing(on){clearInterval(tkRing.iv);if(!on)return;const beep=()=>{try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}try{const a=tkRing.ac||(tkRing.ac=new (window.AudioContext||window.webkitAudioContext)()),o=a.createOscillator(),g=a.createGain();o.frequency.value=660;g.gain.value=.08;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.35)}catch(e){}};beep();tkRing.iv=setInterval(beep,2000)}
+function tkRing(on){clearInterval(tkRing.iv);if(!on)return;const beep=()=>{try{navigator.vibrate&&navigator.vibrate([400,200,400])}catch(e){}try{const a=audioCtx();if(!a)return;const t=a.currentTime;for(const [f,d] of [[784,0],[988,.18],[784,.6],[988,.78]]){const o=a.createOscillator(),g=a.createGain();o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.35,t+d+.02);g.gain.linearRampToValueAtTime(0,t+d+.16);o.connect(g);g.connect(a.destination);o.start(t+d);o.stop(t+d+.17)}}catch(e){}};beep();tkRing.iv=setInterval(beep,2200)}
+let AUDIO_CTX=null;function audioCtx(){try{AUDIO_CTX=AUDIO_CTX||new (window.AudioContext||window.webkitAudioContext)();if(AUDIO_CTX.state==="suspended")AUDIO_CTX.resume();return AUDIO_CTX}catch(e){return null}}
+document.addEventListener("pointerdown",()=>{audioCtx();try{if(!audioCtx.tts){audioCtx.tts=1;const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}}catch(e){}},{capture:true,passive:true});
 function tkStop(silent){if(!TALK)return;const c=TALK;clearTimeout(c.rt);clearInterval(c.tick);tkRing(false);c.state="ended";try{c.rec&&c.rec.abort()}catch(e){}try{speechSynthesis.cancel()}catch(e){}
  if(!silent)tkSend({type:"end"});TALK=null;document.getElementById("talk")?.remove();if(!CH)document.body.classList.remove("chat-on")}
-function tkLive(){if(!TALK)return;tkRing(false);clearTimeout(TALK.rt);TALK.state="live";TALK.t0=Date.now();tkDraw();tkListen()}
-function tkListen(){const c=TALK;if(!c||c.state!=="live"||c.muted||c.speaking||c.rec||!chSR)return;
- const r=new chSR();r.lang=SRL[c.lang]||"en-US";r.continuous=true;r.interimResults=true;c.rec=r;c.heard="";
- r.onresult=ev=>{let fin="",tmp="";for(let i=ev.resultIndex;i<ev.results.length;i++){const x=ev.results[i];if(x.isFinal)fin+=x[0].transcript;else tmp+=x[0].transcript}
-  const h=$("#tkHeard");if(h)h.textContent=tmp||"";if(fin.trim())tkLine(fin.trim())};
- r.onerror=ev=>{if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){c.muted=true;toast(tkU("Mikrofona icazə verin","Allow microphone access","Разрешите доступ к микрофону"));tkDraw()}};
- r.onend=()=>{if(c.rec===r)c.rec=null;if(TALK===c&&c.state==="live")setTimeout(tkListen,200)};
- try{r.start()}catch(e){c.rec=null}tkDraw(true)}
+function tkLive(){if(!TALK)return;tkRing(false);clearTimeout(TALK.rt);TALK.state="live";TALK.t0=Date.now();tkDraw()}
+function tkListen(){const c=TALK;if(!c||c.state!=="live"||c.rec||!chSR)return;
+ try{speechSynthesis.cancel()}catch(e){}try{azAudio&&azAudio.pause()}catch(e){}c.speaking=false;
+ const r=new chSR();r.lang=SRL[c.lang]||"en-US";r.continuous=false;r.interimResults=true;r.maxAlternatives=1;c.rec=r;c.err="";let fin="",sent=false;
+ r.onresult=ev=>{let tmp="";fin="";for(let i=0;i<ev.results.length;i++){const x=ev.results[i];if(x.isFinal)fin+=x[0].transcript;else tmp+=x[0].transcript}const h=$("#tkHeard");if(h)h.textContent=(fin+" "+tmp).trim()};
+ r.onerror=ev=>{const m={"not-allowed":tkU("Mikrofona icazə yoxdur. Ünvan sətrindəki 🔒 işarəsinə basın → İcazələr → Mikrofon → İcazə ver.","Microphone is blocked. Tap the 🔒 in the address bar → Permissions → Microphone → Allow.","Микрофон заблокирован. Нажмите 🔒 в адресной строке → Разрешения → Микрофон → Разрешить."),"service-not-allowed":tkU("Bu brauzer səsi tanımağa icazə vermir. Chrome-da açın.","This browser does not allow speech recognition. Open in Chrome.","Этот браузер не разрешает распознавание речи. Откройте в Chrome."),"language-not-supported":tkU("Telefon bu dildə danışığı tanımır. Aşağıda yazaraq göndərin.","Your phone can't recognise this language. Type below instead.","Телефон не распознаёт этот язык. Напишите ниже."),"no-speech":tkU("Səs eşidilmədi. Düyməyə basıb yenidən danışın.","No speech heard. Tap the button and speak again.","Речь не услышана. Нажмите кнопку и говорите снова."),"audio-capture":tkU("Mikrofon tapılmadı və ya başqa tətbiq istifadə edir.","No microphone found, or another app is using it.","Микрофон не найден или занят другим приложением."),"network":tkU("İnternet zəifdir, yenidən cəhd edin.","Weak connection, please try again.","Слабое соединение, попробуйте снова.")}[ev.error];c.err=m||(tkU("Xəta: ","Error: ","Ошибка: ")+ev.error)};
+ r.onend=()=>{if(c.rec===r)c.rec=null;const t=fin.trim();if(t&&!sent&&TALK===c){sent=true;tkLine(t)}else tkDraw(true)};
+ try{r.start()}catch(e){c.rec=null;c.err=String(e.message||e)}tkDraw(true)}
 function tkLine(text){const c=TALK;if(!c)return;const id=Date.now()+Math.random();c.lines.push({mine:true,text,lang:c.lang,id});tkSend({type:"line",lang:c.lang,text});
  const h=$("#tkHeard");if(h)h.textContent="";tkDraw(true);
  if(c.demo&&!c.replied){c.replied=true;setTimeout(()=>tkOn(null,{type:"line",from:"g",lang:"ar",text:"حسنا، شكرا. سأنتظر هنا"}),2500)}
@@ -1694,32 +1703,37 @@ async function tkOn(code,p){
  if(p.type==="end"){if(c.state==="ringing"){tkStop(true);return}c.state="hung";try{c.rec&&c.rec.abort()}catch(e){}try{speechSynthesis.cancel()}catch(e){}tkDraw();return}
  if(p.type==="line"&&c.state==="live"&&p.text){const ln={mine:false,text:String(p.text).slice(0,500),lang:p.lang||"en",tr:null,id:Date.now()+Math.random()};c.lines.push(ln);tkDraw(true);
   ln.tr=ln.lang===c.lang?ln.text:(await trx(ln.text,ln.lang,c.lang))||ln.text;if(TALK!==c)return;tkDraw(true);
-  c.speaking=true;try{c.rec&&c.rec.abort()}catch(e){}c.rec=null;
-  tkSay(ln.tr,c.lang,()=>{if(TALK!==c)return;c.speaking=false;tkListen()})}}
+  if(c.rec)return;c.speaking=true;tkDraw(true);
+  tkSay(ln.tr,c.lang,()=>{if(TALK!==c)return;c.speaking=false;tkDraw(true)})}}
 function tkWho(code,p){
  if(trackCode&&code===trackCode)return {code,side:"g",ui:tlang(),name:trackData&&trackData.driver?String(trackData.driver).split(" ")[0]:"Arrivo"};
  const t=(S.transfers||[]).find(x=>x.code===code);if(t)return {code,side:"d",ui:"az",name:t.name,tid:t.id};return null}
+function tkStatus(c){return c.rec?tkU("Dinləyirəm… danışın, bitirəndə düyməyə yenidən basın","Listening… speak, then tap the button again","Слушаю… говорите, затем нажмите кнопку ещё раз"):c.speaking?tkU("Tərcümə oxunur…","Playing translation…","Озвучивается перевод…"):c.err||tkU("Danışmaq üçün düyməyə basın","Tap the button to speak","Нажмите кнопку, чтобы говорить")}
 function tkDraw(listOnly){const el=$("#talk");if(!el||!TALK)return;const c=TALK;
  const st={calling:tkU("Zəng edilir…","Calling…","Вызов…"),ringing:tkU("Zəng edir","is calling you","звонит вам"),live:"",noanswer:tkU("Cavab vermədi. Səhifəsi bağlı ola bilər, mesaj yazın.","No answer. Their page may be closed. Send a message instead.","Нет ответа. Возможно, страница закрыта. Напишите сообщение."),declined:tkU("Zəngi rədd etdi.","Call declined.","Звонок отклонён."),hung:tkU("Danışıq bitdi.","Call ended.","Разговор завершён.")}[c.state];
- const lines=c.lines.slice(-12).map(l=>l.mine?`<div class="tk-l me" dir="auto">${esc(l.text)}</div>`:`<div class="tk-l them"><p dir="auto">${l.tr==null?`<span class="mut">${tkU("Tərcümə olunur…","Translating…","Перевод…")}</span>`:esc(l.tr)}</p>${l.tr!=null&&l.lang!==c.lang?`<span class="ch-o" dir="auto">${esc(CL[l.lang]||l.lang)}: ${esc(l.text)}</span>`:""}</div>`).join("");
- if(listOnly&&$("#tkList")){const L=$("#tkList");L.innerHTML=lines||tkHint();L.scrollTop=L.scrollHeight;const m=$("#tkMic");if(m){m.classList.toggle("on",!!c.rec&&!c.speaking);m.setAttribute("aria-pressed",String(!c.muted))}const s=$("#tkSt");if(s)s.textContent=c.speaking?tkU("Tərcümə oxunur…","Playing translation…","Озвучивается перевод…"):c.muted?tkU("Mikrofon bağlıdır","Microphone off","Микрофон выключен"):tkU("Danışın","Speak now","Говорите");return}
+ const lines=c.lines.slice(-12).map(l=>l.mine?`<div class="tk-l me" dir="auto">${esc(l.text)}</div>`:`<div class="tk-l them"><p dir="auto">${l.tr==null?`<span class="mut">${tkU("Tərcümə olunur…","Translating…","Перевод…")}</span>`:esc(l.tr)}</p>${l.tr!=null&&l.lang!==c.lang?`<span class="ch-o" dir="auto">${esc(CL[l.lang]||l.lang)}: ${esc(l.text)}</span>`:""}${l.tr!=null?`<button type="button" class="tk-say" data-tksay="${l.id}">🔊 ${tkU("Yenidən dinlə","Play again","Повторить")}</button>`:""}</div>`).join("");
+ const micLbl=c.rec?tkU("■ Bitir və göndər","■ Stop and send","■ Стоп и отправить"):tkU("🎤 Bas və danış","🎤 Tap to speak","🎤 Нажмите и говорите");
+ if(listOnly&&$("#tkList")){const L=$("#tkList");L.innerHTML=lines||tkHint();L.scrollTop=L.scrollHeight;const m=$("#tkMic");if(m){m.classList.toggle("on",!!c.rec);m.textContent=micLbl}const s=$("#tkSt");if(s){s.textContent=tkStatus(c);s.classList.toggle("err",!!c.err&&!c.rec)}if(!c.rec){const h=$("#tkHeard");if(h)h.textContent=""}return}
  el.innerHTML=`<div class="tk-box"><div class="tk-h"><div class="tk-av">${av(c.name,"xl")}</div><b>${esc(c.name)}</b>
   <span class="tk-sub">${c.state==="live"?`<span id="tkTime">${tkClock()}</span> · ${tkU("tərcüməli zəng","translated call","звонок с переводом")}`:esc(st)}</span>
   <label class="tk-lang"><span>${tkU("Mənim dilim","My language","Мой язык")}</span><select id="tkLang">${Object.entries(CL).map(([k,v])=>`<option value="${k}" ${k===c.lang?"selected":""}>${v}</option>`).join("")}</select></label></div>
-  ${c.state==="live"?`<div class="tk-list" id="tkList" aria-live="polite">${lines||tkHint()}</div><p class="tk-heard" id="tkHeard" dir="auto"></p><p class="tk-st" id="tkSt">${tkU("Danışın","Speak now","Говорите")}</p>`:`<div class="tk-list"></div>`}
+  ${c.state==="live"?`<div class="tk-list" id="tkList" aria-live="polite">${lines||tkHint()}</div><p class="tk-heard" id="tkHeard" dir="auto"></p><p class="tk-st${c.err?" err":""}" id="tkSt">${esc(tkStatus(c))}</p>
+   <button type="button" class="tk-b mic tk-big ${c.rec?"on":""}" id="tkMic">${micLbl}</button>
+   <form id="tkF" class="tk-f"><input id="tkIn" maxlength="300" autocomplete="off" dir="auto" placeholder="${esc(tkU("və ya yazın…","or type…","или напишите…"))}" aria-label="${esc(tkU("Mesaj","Message","Сообщение"))}"><button class="tk-send" aria-label="${esc(tkU("Göndər","Send","Отправить"))}">➤</button></form>`:`<div class="tk-list"></div>`}
   <div class="tk-acts">${c.state==="ringing"?`<button type="button" class="tk-b no" id="tkNo">${tkU("Rədd et","Decline","Отклонить")}</button><button type="button" class="tk-b yes" id="tkYes">${tkU("Qəbul et","Accept","Принять")}</button>`
-   :c.state==="live"?`<button type="button" class="tk-b mic ${c.rec&&!c.speaking?"on":""}" id="tkMic" aria-pressed="${!c.muted}">${c.muted?tkU("Mikrofonu aç","Unmute","Включить микрофон"):tkU("Səssiz","Mute","Без звука")}</button><button type="button" class="tk-b no" id="tkEnd">${tkU("Bitir","End","Завершить")}</button>`
+   :c.state==="live"?`<button type="button" class="tk-b no" id="tkEnd">${tkU("Zəngi bitir","End call","Завершить звонок")}</button>`
    :c.state==="calling"?`<button type="button" class="tk-b no" id="tkEnd">${tkU("Ləğv et","Cancel","Отменить")}</button>`
    :`<button type="button" class="tk-b" id="tkChat">${tkU("Mesaj yaz","Send a message","Написать")}</button><button type="button" class="tk-b no" id="tkClose">${tkU("Bağla","Close","Закрыть")}</button>`}</div></div>`;
  const L=$("#tkList");if(L)L.scrollTop=L.scrollHeight}
-function tkHint(){return `<p class="ch-empty">${tkU("Adi danışın, cümləni bitirib bir an susun. Sözləriniz tərcümə olunub qarşı tərəfə səslə çatacaq.","Speak normally and pause after each sentence. Your words will be translated and read aloud to the other person.","Говорите как обычно и делайте паузу после фразы. Ваши слова переведут и озвучат собеседнику.")}</p>`}
+function tkHint(){return `<p class="ch-empty">${tkU("Yaşıl düyməyə basın, bir cümlə deyin və yenidən basın. Sözləriniz tərcümə olunub qarşı tərəfin telefonunda səslə oxunacaq.","Tap the green button, say one sentence, then tap again. Your words will be translated and read aloud on the other phone.","Нажмите зелёную кнопку, скажите фразу и нажмите ещё раз. Ваши слова переведут и озвучат на другом телефоне.")}</p>`}
 function tkClick(e){const b=e.target.closest("button");if(!b||!TALK)return;const c=TALK;
- if(b.id==="tkYes"){try{speechSynthesis.speak(new SpeechSynthesisUtterance(""))}catch(x){}tkSend({type:"accept"});tkLive();return}
+ if(b.id==="tkYes"){audioCtx();try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}catch(x){}tkSend({type:"accept"});tkLive();return}
  if(b.id==="tkNo"&&c.state==="ringing"){tkSend({type:"decline"});tkStop(true);return}
  if(b.id==="tkEnd"||b.id==="tkNo"){tkStop(false);return}
  if(b.id==="tkClose"){tkStop(true);return}
  if(b.id==="tkChat"){const o={...c};tkStop(true);o.side==="g"?openChat({side:"g",code:o.code,ui:o.ui,title:o.name}):o.tid&&openChat({side:"d",id:o.tid,ui:"az",title:o.name});return}
- if(b.id==="tkMic"){c.muted=!c.muted;if(c.muted){try{c.rec&&c.rec.abort()}catch(x){}c.rec=null}tkDraw();if(!c.muted)tkListen()}}
+ if(b.dataset.tksay){const l=c.lines.find(x=>String(x.id)===b.dataset.tksay);if(l&&l.tr){c.speaking=true;tkDraw(true);tkSay(l.tr,c.lang,()=>{if(TALK!==c)return;c.speaking=false;tkDraw(true)})}return}
+ if(b.id==="tkMic"){if(c.rec){try{c.rec.stop()}catch(x){}return}tkListen()}}
 /* Sürücü bu günün aktiv transferlərinə qulaq asır ki, qonaq zəng edəndə eşitsin */
 function tkWatch(){if(!(me&&me.role==="driver"))return;const td=todayStr();for(const t of S.transfers||[])if(t.code&&t.driverId===me.driver_id&&t.date===td&&!["done","cancelled","noshow"].includes(t.status))tkChan(t.code)}
 /* Sürücü: oxunmamış mesajlar */
