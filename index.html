@@ -532,6 +532,9 @@ body.chat-on{overflow:hidden}
 .tk-lvl span{width:56px;height:56px;border-radius:50%;background:#12925c;box-shadow:0 0 0 calc(var(--lvl)*26px) rgba(18,146,92,.35);transition:box-shadow .08s}
 .tk-lvl.on span{background:#FF7A59;box-shadow:0 0 0 calc(var(--lvl)*26px) rgba(255,122,89,.35)}
 .tk-lvl.off span{background:#6B7095;box-shadow:none}
+.sgate{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:1900;display:flex;align-items:center;gap:10px;padding:12px 14px;border:0;border-radius:16px;background:#1B1F3B;color:#fff;font:inherit;font-size:14px;text-align:left;box-shadow:0 8px 30px rgba(0,0,0,.3);cursor:pointer}
+.sgate span:nth-child(2){flex:1}.sgate b{background:#FF7A59;border-radius:10px;padding:8px 12px;white-space:nowrap}
+@media(min-width:700px){.sgate{left:auto;width:420px}}
 </style>
 </head>
 <body>
@@ -1676,13 +1679,17 @@ function tkStart(o){/* o:{code,side,ui,name,incoming?,cid?,demo?} */
  el.addEventListener("change",e=>{if(e.target.id==="tkLang"){TALK.lang=e.target.value;try{localStorage.setItem("arrivo_cl_"+TALK.side,TALK.lang)}catch(x){}try{TALK.rec&&TALK.rec.abort()}catch(x){}tkDraw()}});
  try{speechSynthesis.getVoices()}catch(e){}
  if(TALK.demo){TALK.state="live";TALK.t0=Date.now();setTimeout(()=>tkOn(null,{type:"line",from:"g",lang:"ar",text:"مرحبا، أنا عند المخرج 2. أين أنت؟"}),1500)}
- else if(o.incoming){tkRing(true)}
+ else if(o.incoming){tkRing(true);try{if(canNotify()&&Notification.permission==="granted"){const opt={body:o.name+" — "+tkU("tərcüməli zəng","translated call","звонок с переводом"),tag:"call-"+o.code,icon:"icon.svg",badge:"icon.svg",requireInteraction:true,vibrate:[400,200,400,200,400],renotify:true};if(swReg&&swReg.showNotification)swReg.showNotification(tkU("📞 Gələn zəng","📞 Incoming call","📞 Входящий звонок"),opt).catch(()=>{});else new Notification(tkU("📞 Gələn zəng","📞 Incoming call","📞 Входящий звонок"),opt)}}catch(e){}}
  else{tkChan(o.code);tkMicStart();const c=TALK;let n=0;const ring=()=>{if(TALK!==c||c.state!=="calling")return;if(++n>15){c.state="noanswer";tkDraw();return}tkSend({type:"ring",lang:c.lang,name:c.myName||""});c.rt=setTimeout(ring,3000)};setTimeout(ring,700)}
  tkDraw();TALK.tick=setInterval(()=>{if(TALK&&TALK.state==="live"){const s=$("#tkTime");if(s)s.textContent=tkClock()}},1000)}
 function tkClock(){const s=Math.max(0,Math.floor((Date.now()-TALK.t0)/1000));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
 function tkRing(on){clearInterval(tkRing.iv);if(!on)return;const beep=()=>{try{navigator.vibrate&&navigator.vibrate([400,200,400])}catch(e){}try{const a=audioCtx();if(!a)return;const t=a.currentTime;for(const [f,d] of [[784,0],[988,.18],[784,.6],[988,.78]]){const o=a.createOscillator(),g=a.createGain();o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.35,t+d+.02);g.gain.linearRampToValueAtTime(0,t+d+.16);o.connect(g);g.connect(a.destination);o.start(t+d);o.stop(t+d+.17)}}catch(e){}};beep();tkRing.iv=setInterval(beep,2200)}
+let SOUND_OK=false;
+function soundGate(ui){if(SOUND_OK||document.getElementById("sgate"))return;const L=({az:["Zəng gələndə səs çıxması üçün bir dəfə toxunun","Səsi aç"],ru:["Нажмите один раз, чтобы слышать входящие звонки","Включить звук"]})[ui]||["Tap once so you can hear incoming calls","Turn on sound"];
+ const b=document.createElement("button");b.id="sgate";b.type="button";b.className="sgate";b.innerHTML=`<span aria-hidden="true">🔔</span><span>${esc(L[0])}</span><b>${esc(L[1])}</b>`;
+ b.onclick=async()=>{SOUND_OK=true;b.remove();audioCtx();try{beep()}catch(e){}try{if(canNotify()&&Notification.permission==="default")await Notification.requestPermission()}catch(e){}};document.body.appendChild(b)}
 let AUDIO_CTX=null;function audioCtx(){try{AUDIO_CTX=AUDIO_CTX||new (window.AudioContext||window.webkitAudioContext)();if(AUDIO_CTX.state==="suspended")AUDIO_CTX.resume();return AUDIO_CTX}catch(e){return null}}
-document.addEventListener("pointerdown",()=>{audioCtx();try{if(!audioCtx.tts){audioCtx.tts=1;const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}}catch(e){}},{capture:true,passive:true});
+document.addEventListener("pointerdown",e=>{if(!(e.target&&e.target.closest&&e.target.closest("#sgate"))){SOUND_OK=true;document.getElementById("sgate")?.remove()}audioCtx();try{if(!audioCtx.tts){audioCtx.tts=1;const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}}catch(e){}},{capture:true,passive:true});
 function tkStop(silent){if(!TALK)return;const c=TALK;clearTimeout(c.rt);clearInterval(c.tick);tkRing(false);c.state="ended";tkMicStop(c);try{speechSynthesis.cancel()}catch(e){}
  if(!silent)tkSend({type:"end"});TALK=null;document.getElementById("talk")?.remove();if(!CH)document.body.classList.remove("chat-on")}
 function tkLive(){if(!TALK)return;tkRing(false);clearTimeout(TALK.rt);TALK.state="live";TALK.t0=Date.now();tkDraw();tkMicStart()}
@@ -1785,7 +1792,7 @@ async function trackPage(code){
   const lg=tlang(),T=TL[lg];document.documentElement.lang=lg;$("#tlang").innerHTML=langBar(lg);$("#tpriv").textContent=T.priv;
   if(!sb){$("#tbody").innerHTML=`<div class="empty">${T.nos}</div>`;return}
   const {data,error}=await sb.rpc("track",{p_code:code});trackData=data;
-  if(data&&data.driver&&!["cancelled","noshow"].includes(data.status)){const {data:cd}=await sb.rpc("chat_guest",{p_code:code,p_after:chSeen("g",code)});gUnread=cd?(cd.msgs||[]).filter(m=>m.side==="d").length:0;tkChan(code)}
+  if(data&&data.driver&&!["cancelled","noshow"].includes(data.status)){const {data:cd}=await sb.rpc("chat_guest",{p_code:code,p_after:chSeen("g",code)});gUnread=cd?(cd.msgs||[]).filter(m=>m.side==="d").length:0;tkChan(code);soundGate(tlang())}
   if(document.activeElement&&document.activeElement.id==="rateTx")return;
   $("#tbody").innerHTML=error||!data?`<div class="empty">${T.nf}</div>`:phoneView(data,false,lg);
   if(data&&["done","cancelled","noshow"].includes(data.status)&&iv){clearInterval(iv);iv=null}
@@ -1838,7 +1845,7 @@ async function boot(){
  if(hasCo&&me.role==="coordinator"){$('.tab[data-r="market"]').hidden=false;$('.tab[data-r="report"]').hidden=false;await loadMarket();
   setInterval(async()=>{if(S.mode==="db"&&!sel&&!busyForm()){await loadMarket();render()}},30000)}
  S.mode="db";render();
- if(me.role==="driver"){chatInbox();setInterval(chatInbox,15000)}
+ if(me.role==="driver"){chatInbox();setInterval(chatInbox,15000);setTimeout(()=>soundGate("az"),1500)}
  sb.channel("arrivo").on("postgres_changes",{event:"*",schema:"public"},p=>{const n=p.new||{};
   if(p.table==="transfers"&&me){
    if(me.role==="coordinator"&&p.eventType==="INSERT"&&n.request_id){notify("Müştəri təklifinizi seçdi!",`${n.name} · ${nice(n.date)} ${n.sched}`,"won-"+n.id);loadMarket()}
