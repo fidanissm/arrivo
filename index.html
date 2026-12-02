@@ -1650,16 +1650,19 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&CH)closeChat()});
 let TALK=null;const tkSubs={};
 function voicesReady(){return new Promise(r=>{try{const v=speechSynthesis.getVoices();if(v.length)return r(v);speechSynthesis.addEventListener("voiceschanged",()=>r(speechSynthesis.getVoices()),{once:true});setTimeout(()=>r(speechSynthesis.getVoices()),1500)}catch(e){r([])}})}
 const sayWarned={};
-/* Azərbaycan səsi: sürücü/koordinator üçün buludda (ElevenLabs, Supabase "tts" funksiyası); alınmasa telefonun səsi */
+/* Bulud səsi (ElevenLabs, Supabase "tts"): Azərbaycan dili və telefonda səsi olmayan dillər üçün. İşçi və ya qonaq (izləmə kodu ilə). */
 let azCloudOff=false,azAudio=null;
-async function azCloud(text){if(azCloudOff||!sb||!(me&&["driver","coordinator"].includes(me.role)))return null;
- try{const {data:{session}}=await sb.auth.getSession();if(!session)return null;
-  const r=await fetch(CONFIG.SUPABASE_URL+"/functions/v1/tts",{method:"POST",headers:{Authorization:"Bearer "+session.access_token,apikey:CONFIG.SUPABASE_ANON_KEY,"content-type":"application/json"},body:JSON.stringify({text})});
-  if(!r.ok){if([403,404,503].includes(r.status))azCloudOff=true;return null}return URL.createObjectURL(await r.blob())}catch(e){return null}}
+function cloudCode(){return me&&["driver","coordinator"].includes(me.role)?null:(typeof trackCode==="string"&&trackCode)||(TALK&&TALK.side==="g"&&TALK.code)||(CH&&CH.side==="g"&&CH.code)||null}
+async function cloudTTS(text,lang){if(azCloudOff||!sb)return null;const code=cloudCode();if(!code&&!(me&&["driver","coordinator"].includes(me.role)))return null;
+ try{let tok=CONFIG.SUPABASE_ANON_KEY;if(!code){const {data:{session}}=await sb.auth.getSession();if(!session)return null;tok=session.access_token}
+  const r=await fetch(CONFIG.SUPABASE_URL+"/functions/v1/tts",{method:"POST",headers:{Authorization:"Bearer "+tok,apikey:CONFIG.SUPABASE_ANON_KEY,"content-type":"application/json"},body:JSON.stringify({text,lang,code})});
+  if(!r.ok){if([404,503].includes(r.status))azCloudOff=true;return null}return await r.arrayBuffer()}catch(e){return null}}
+/* Səsi artıq açılmış audio kanalından oxuyuruq — telefonlar <audio> elementini bloklaya bilir */
+async function playBuf(buf,done){const ac=audioCtx();if(!ac)return false;try{if(ac.state!=="running")await ac.resume().catch(()=>{});
+ const ab=await ac.decodeAudioData(buf.slice(0));const src=ac.createBufferSource();src.buffer=ab;src.connect(ac.destination);try{azAudio&&azAudio.stop()}catch(e){}azAudio=src;src.onended=()=>done&&done();src.start();return true}catch(e){return false}}
 async function sayText(text,lang,done,ui){
- if(lang==="az"){const url=await azCloud(text);if(url){try{speechSynthesis.cancel()}catch(e){}try{azAudio&&azAudio.pause()}catch(e){}
-  const a=new Audio(url);azAudio=a;let fin=false;const end=()=>{if(fin)return;fin=true;URL.revokeObjectURL(url);done&&done()};a.onended=end;a.onerror=end;
-  try{await a.play();return true}catch(e){URL.revokeObjectURL(url);fin=true}}}
+ const vs0=await voicesReady(),hasV=vs0.some(v=>String(v.lang||"").toLowerCase().startsWith(lang));
+ if(lang==="az"||!hasV){const buf=await cloudTTS(text,lang);if(buf){try{speechSynthesis.cancel()}catch(e){}if(await playBuf(buf,done))return true}}
  const vs=await voicesReady(),norm=x=>String(x||"").toLowerCase().replace("_","-"),pick=l=>vs.find(v=>norm(v.lang).startsWith(l));
  let v=pick(lang),t=text;if(!v&&lang==="az"){v=pick("tr");t=text.replace(/ə/g,"e").replace(/Ə/g,"E")}
  if(!v){if(!sayWarned[lang]){sayWarned[lang]=1;const n=CL[lang]||lang;toast(({az:`Telefonunuzda ${n} səsi yoxdur, tərcüməni ekranda oxuyun.`,ru:`На телефоне нет голоса для языка «${n}». Читайте перевод на экране.`})[ui]||`Your phone has no ${n} voice. Please read the translation on screen.`)}
