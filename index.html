@@ -496,6 +496,26 @@ body.chat-on{overflow:hidden}
 @keyframes chp{50%{box-shadow:0 0 0 8px rgba(255,122,89,.25)}}
 @media(prefers-reduced-motion:reduce){.ch-mic.on{animation:none}}
 .ch-closed{margin:0;padding:14px;text-align:center;color:var(--mut);border-top:1px solid var(--line)}
+.ch-call{color:var(--green)}
+.talk{position:fixed;inset:0;z-index:2100;background:rgba(10,12,30,.55);display:flex;justify-content:center;align-items:flex-end}
+.tk-box{width:100%;height:100%;background:linear-gradient(180deg,#1B1F3B,#262C5A);color:#fff;display:flex;flex-direction:column;padding:20px 16px calc(16px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.talk{align-items:center}.tk-box{width:420px;height:min(720px,96vh);border-radius:24px}}
+.tk-h{display:grid;justify-items:center;gap:6px;text-align:center}.tk-h b{font-size:22px}.tk-sub{color:#C8CCF0;font-size:14px}
+.tk-lang{display:flex;align-items:center;gap:8px;font-size:13px;color:#C8CCF0;margin-top:4px}.tk-lang select{height:36px;border-radius:10px;border:1px solid #ffffff33;background:#ffffff14;color:#fff;padding:0 8px;font:inherit}.tk-lang option{color:#000}
+.tk-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:16px 2px}
+.tk-list .ch-empty{color:#C8CCF0}
+.tk-l{max-width:88%;border-radius:16px;padding:10px 14px}
+.tk-l.me{align-self:flex-end;background:#ffffff1f;font-size:15px}
+.tk-l.them{align-self:flex-start;background:#fff;color:#1B1F3B}.tk-l.them p{margin:0;font-size:21px;line-height:1.35;font-weight:600}
+.tk-l.them .ch-o{color:#6B7095}
+.tk-heard{min-height:22px;margin:0;color:#FF9C82;font-size:15px;text-align:center}
+.tk-st{margin:4px 0 10px;text-align:center;color:#C8CCF0;font-size:13px}
+.tk-acts{display:flex;gap:12px}
+.tk-b{flex:1;height:58px;border-radius:29px;border:0;font:inherit;font-size:17px;font-weight:700;cursor:pointer;background:#ffffff26;color:#fff}
+.tk-b.yes{background:#12925c}.tk-b.no{background:#d1293d}
+.tk-b.mic.on{box-shadow:0 0 0 0 rgba(255,122,89,.6);animation:tkp 1.4s infinite;background:#FF7A59}
+@keyframes tkp{70%{box-shadow:0 0 0 14px rgba(255,122,89,0)}}
+@media(prefers-reduced-motion:reduce){.tk-b.mic.on{animation:none}}
 </style>
 </head>
 <body>
@@ -1539,6 +1559,7 @@ function chTime(s){const d=new Date(s);return isNaN(d)?"":String(d.getHours()).p
 function drawChat(full){const el=$("#chat");if(!el||!CH)return;const c=CH;
  if(full){el.innerHTML=`<div class="ch-box"><div class="ch-h"><div class="ch-t"><b>${esc(c.title)}</b><span>${chU("Mesajlar avtomatik tərcümə olunur","Messages are translated automatically","Сообщения переводятся автоматически")}</span></div>
   <label class="ch-lang"><span class="sr-only">${chU("Mənim dilim","My language","Мой язык")}</span><select id="chLang">${Object.entries(CL).map(([k,v])=>`<option value="${k}" ${k===c.lang?"selected":""}>${v}</option>`).join("")}</select></label>
+  ${c.open!==false&&(c.demo||c.code||c.id)?`<button type="button" class="x ch-call" id="chCall" aria-label="${chU("Tərcüməli zəng","Translated call","Звонок с переводом")}" title="${chU("Tərcüməli zəng","Translated call","Звонок с переводом")}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></button>`:""}
   <button type="button" class="x" id="chX" aria-label="${chU("Bağla","Close","Закрыть")}">×</button></div>
   <div class="ch-list" id="chList" aria-live="polite"></div>
   <div class="ch-q" id="chQ"></div>
@@ -1571,9 +1592,12 @@ async function chSubmit(e){if(e.target.id!=="chF")return;e.preventDefault();cons
  b.disabled=true;const ok=await chSend(i.value,CH.lang);b.disabled=false;if(ok){i.value="";i.focus()}}
 function chClick(e){const b=e.target.closest("button");if(!b||!CH)return;
  if(b.id==="chX"){closeChat();return}
+ if(b.id==="chCall"){const c=CH;if(c.demo){tkStart({demo:true,side:"d",ui:"az",name:c.title,code:null});return}
+  if(c.side==="g"){tkStart({code:c.code,side:"g",ui:c.ui,name:c.title});return}
+  const t=(S.transfers||[]).find(x=>x.id===c.id);if(t&&t.code)tkStart({code:t.code,side:"d",ui:"az",name:c.title,tid:t.id});return}
  if(b.dataset.chq!=null){const q=CH.qr&&CH.qr[+b.dataset.chq];if(q)chSend(q.t,q.l);return}
  if(b.dataset.say){const m=CH.msgs.find(x=>String(x.id)===b.dataset.say);if(!m)return;const t=m.lang===CH.lang?m.body:CH.tr[m.id]||m.body;
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=SRL[m.lang===CH.lang||CH.tr[m.id]?CH.lang:m.lang]||"en-US";speechSynthesis.speak(u)}catch(x){}return}
+  sayText(t,m.lang===CH.lang||CH.tr[m.id]?CH.lang:m.lang,null,CH.ui);return}
  if(b.id==="chMic"){if(CH.rec){CH.rec.stop();return}
   const r=new chSR(),i=$("#chIn"),base=i.value?i.value.trim()+" ":"";r.lang=SRL[CH.lang]||"en-US";r.interimResults=true;r.continuous=false;
   r.onresult=ev=>{i.value=base+[...ev.results].map(x=>x[0].transcript).join("")};
@@ -1581,8 +1605,89 @@ function chClick(e){const b=e.target.closest("button");if(!b||!CH)return;
   r.onend=()=>{if(CH)CH.rec=null;b.setAttribute("aria-pressed","false");b.classList.remove("on")};
   CH.rec=r;b.setAttribute("aria-pressed","true");b.classList.add("on");try{r.start()}catch(x){CH.rec=null}}}
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&CH)closeChat()});
+/* ===== Tərcüməli zəng: danış → tanı → tərcümə et → qarşı tərəfdə səsli oxu ===== */
+let TALK=null;const tkSubs={};
+function voicesReady(){return new Promise(r=>{try{const v=speechSynthesis.getVoices();if(v.length)return r(v);speechSynthesis.addEventListener("voiceschanged",()=>r(speechSynthesis.getVoices()),{once:true});setTimeout(()=>r(speechSynthesis.getVoices()),1500)}catch(e){r([])}})}
+const sayWarned={};
+async function sayText(text,lang,done,ui){const vs=await voicesReady(),norm=x=>String(x||"").toLowerCase().replace("_","-"),pick=l=>vs.find(v=>norm(v.lang).startsWith(l));
+ let v=pick(lang),t=text;if(!v&&lang==="az"){v=pick("tr");t=text.replace(/ə/g,"e").replace(/Ə/g,"E")}
+ if(!v){if(!sayWarned[lang]){sayWarned[lang]=1;const n=CL[lang]||lang;toast(({az:`Telefonunuzda ${n} səsi yoxdur, tərcüməni ekranda oxuyun.`,ru:`На телефоне нет голоса для языка «${n}». Читайте перевод на экране.`})[ui]||`Your phone has no ${n} voice. Please read the translation on screen.`)}
+  try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}done&&done();return false}
+ try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.voice=v;u.lang=v.lang;u.rate=.95;u.onend=u.onerror=()=>{if(!speechSynthesis.speaking)done&&done()};speechSynthesis.speak(u)}catch(e){done&&done();return false}
+ return true}
+function tkSay(text,lang,done){sayText(text,lang,done,TALK&&TALK.ui)}
+function tkChan(code){if(!sb||!code||!sb.channel)return null;if(tkSubs[code])return tkSubs[code];
+ const ch=sb.channel("talk-"+code,{config:{broadcast:{self:false}}});ch.on&&ch.on("broadcast",{event:"t"},p=>tkOn(code,p.payload||{}));ch.subscribe&&ch.subscribe();tkSubs[code]=ch;return ch}
+function tkSend(o){if(!TALK||TALK.demo)return;const ch=tkChan(TALK.code);try{ch&&ch.send&&ch.send({type:"broadcast",event:"t",payload:{...o,from:TALK.side,cid:TALK.cid}})}catch(e){}}
+function tkU(a,e,r){return ({az:a,en:e,ru:r})[TALK&&TALK.ui]||e}
+function tkStart(o){/* o:{code,side,ui,name,incoming?,cid?,demo?} */
+ if(!chSR&&!o.demo){toast(({az:"Bu brauzer səsi tanımır. Telefonda Chrome ilə açın.",ru:"Этот браузер не распознаёт речь. Откройте в Chrome."})[o.ui]||"This browser can't recognise speech. Please open in Chrome.");return}
+ tkStop(true);closeChat();
+ TALK={...o,lang:chatLang(o.side),lines:[],state:o.incoming?"ringing":"calling",muted:false,speaking:false,cid:o.cid||Math.random().toString(36).slice(2,10),t0:0};
+ const el=document.createElement("div");el.id="talk";el.className="talk";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",o.name);
+ document.body.appendChild(el);document.body.classList.add("chat-on");el.addEventListener("click",tkClick);
+ el.addEventListener("change",e=>{if(e.target.id==="tkLang"){TALK.lang=e.target.value;try{localStorage.setItem("arrivo_cl_"+TALK.side,TALK.lang)}catch(x){}try{TALK.rec&&TALK.rec.abort()}catch(x){}tkDraw()}});
+ try{speechSynthesis.getVoices()}catch(e){}
+ if(TALK.demo){TALK.state="live";TALK.t0=Date.now();setTimeout(tkListen,300);setTimeout(()=>tkOn(null,{type:"line",from:"g",lang:"ar",text:"مرحبا، أنا عند المخرج 2. أين أنت؟"}),1500)}
+ else if(o.incoming){tkRing(true)}
+ else{tkChan(o.code);const c=TALK;let n=0;const ring=()=>{if(TALK!==c||c.state!=="calling")return;if(++n>15){c.state="noanswer";tkDraw();return}tkSend({type:"ring",lang:c.lang,name:c.myName||""});c.rt=setTimeout(ring,3000)};setTimeout(ring,700)}
+ tkDraw();TALK.tick=setInterval(()=>{if(TALK&&TALK.state==="live"){const s=$("#tkTime");if(s)s.textContent=tkClock()}},1000)}
+function tkClock(){const s=Math.max(0,Math.floor((Date.now()-TALK.t0)/1000));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
+function tkRing(on){clearInterval(tkRing.iv);if(!on)return;const beep=()=>{try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}try{const a=tkRing.ac||(tkRing.ac=new (window.AudioContext||window.webkitAudioContext)()),o=a.createOscillator(),g=a.createGain();o.frequency.value=660;g.gain.value=.08;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.35)}catch(e){}};beep();tkRing.iv=setInterval(beep,2000)}
+function tkStop(silent){if(!TALK)return;const c=TALK;clearTimeout(c.rt);clearInterval(c.tick);tkRing(false);c.state="ended";try{c.rec&&c.rec.abort()}catch(e){}try{speechSynthesis.cancel()}catch(e){}
+ if(!silent)tkSend({type:"end"});TALK=null;document.getElementById("talk")?.remove();if(!CH)document.body.classList.remove("chat-on")}
+function tkLive(){if(!TALK)return;tkRing(false);clearTimeout(TALK.rt);TALK.state="live";TALK.t0=Date.now();tkDraw();tkListen()}
+function tkListen(){const c=TALK;if(!c||c.state!=="live"||c.muted||c.speaking||c.rec||!chSR)return;
+ const r=new chSR();r.lang=SRL[c.lang]||"en-US";r.continuous=true;r.interimResults=true;c.rec=r;c.heard="";
+ r.onresult=ev=>{let fin="",tmp="";for(let i=ev.resultIndex;i<ev.results.length;i++){const x=ev.results[i];if(x.isFinal)fin+=x[0].transcript;else tmp+=x[0].transcript}
+  const h=$("#tkHeard");if(h)h.textContent=tmp||"";if(fin.trim())tkLine(fin.trim())};
+ r.onerror=ev=>{if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){c.muted=true;toast(tkU("Mikrofona icazə verin","Allow microphone access","Разрешите доступ к микрофону"));tkDraw()}};
+ r.onend=()=>{if(c.rec===r)c.rec=null;if(TALK===c&&c.state==="live")setTimeout(tkListen,200)};
+ try{r.start()}catch(e){c.rec=null}tkDraw(true)}
+function tkLine(text){const c=TALK;if(!c)return;const id=Date.now()+Math.random();c.lines.push({mine:true,text,lang:c.lang,id});tkSend({type:"line",lang:c.lang,text});
+ const h=$("#tkHeard");if(h)h.textContent="";tkDraw(true);
+ if(c.demo&&!c.replied){c.replied=true;setTimeout(()=>tkOn(null,{type:"line",from:"g",lang:"ar",text:"حسنا، شكرا. سأنتظر هنا"}),2500)}
+ try{if(c.side==="g")sb&&sb.rpc("chat_guest_send",{p_code:c.code,p_body:text,p_lang:c.lang});else if(c.tid)sb&&sb.rpc("chat_drv_send",{p_id:c.tid,p_body:text,p_lang:c.lang})}catch(e){}}
+async function tkOn(code,p){
+ if(!TALK){if(p.type==="ring"&&code){const t=tkWho(code,p);if(t)tkStart({...t,incoming:true,cid:p.cid})}return}
+ const c=TALK;if(code&&code!==c.code)return;if(p.from===c.side)return;
+ if(p.cid&&c.cid&&p.cid!==c.cid&&p.type!=="ring")return;
+ if(p.type==="ring"){if(c.state==="calling"){/* ikisi eyni anda zəng etdi */if(c.side==="d"){c.cid=p.cid;tkSend({type:"accept"});tkLive()}}return}
+ if(p.type==="accept"&&c.state==="calling"){tkLive();return}
+ if(p.type==="decline"&&c.state==="calling"){c.state="declined";clearTimeout(c.rt);tkDraw();return}
+ if(p.type==="end"){if(c.state==="ringing"){tkStop(true);return}c.state="hung";try{c.rec&&c.rec.abort()}catch(e){}try{speechSynthesis.cancel()}catch(e){}tkDraw();return}
+ if(p.type==="line"&&c.state==="live"&&p.text){const ln={mine:false,text:String(p.text).slice(0,500),lang:p.lang||"en",tr:null,id:Date.now()+Math.random()};c.lines.push(ln);tkDraw(true);
+  ln.tr=ln.lang===c.lang?ln.text:(await trx(ln.text,ln.lang,c.lang))||ln.text;if(TALK!==c)return;tkDraw(true);
+  c.speaking=true;try{c.rec&&c.rec.abort()}catch(e){}c.rec=null;
+  tkSay(ln.tr,c.lang,()=>{if(TALK!==c)return;c.speaking=false;tkListen()})}}
+function tkWho(code,p){
+ if(trackCode&&code===trackCode)return {code,side:"g",ui:tlang(),name:trackData&&trackData.driver?String(trackData.driver).split(" ")[0]:"Arrivo"};
+ const t=(S.transfers||[]).find(x=>x.code===code);if(t)return {code,side:"d",ui:"az",name:t.name,tid:t.id};return null}
+function tkDraw(listOnly){const el=$("#talk");if(!el||!TALK)return;const c=TALK;
+ const st={calling:tkU("Zəng edilir…","Calling…","Вызов…"),ringing:tkU("Zəng edir","is calling you","звонит вам"),live:"",noanswer:tkU("Cavab vermədi. Səhifəsi bağlı ola bilər, mesaj yazın.","No answer. Their page may be closed. Send a message instead.","Нет ответа. Возможно, страница закрыта. Напишите сообщение."),declined:tkU("Zəngi rədd etdi.","Call declined.","Звонок отклонён."),hung:tkU("Danışıq bitdi.","Call ended.","Разговор завершён.")}[c.state];
+ const lines=c.lines.slice(-12).map(l=>l.mine?`<div class="tk-l me" dir="auto">${esc(l.text)}</div>`:`<div class="tk-l them"><p dir="auto">${l.tr==null?`<span class="mut">${tkU("Tərcümə olunur…","Translating…","Перевод…")}</span>`:esc(l.tr)}</p>${l.tr!=null&&l.lang!==c.lang?`<span class="ch-o" dir="auto">${esc(CL[l.lang]||l.lang)}: ${esc(l.text)}</span>`:""}</div>`).join("");
+ if(listOnly&&$("#tkList")){const L=$("#tkList");L.innerHTML=lines||tkHint();L.scrollTop=L.scrollHeight;const m=$("#tkMic");if(m){m.classList.toggle("on",!!c.rec&&!c.speaking);m.setAttribute("aria-pressed",String(!c.muted))}const s=$("#tkSt");if(s)s.textContent=c.speaking?tkU("Tərcümə oxunur…","Playing translation…","Озвучивается перевод…"):c.muted?tkU("Mikrofon bağlıdır","Microphone off","Микрофон выключен"):tkU("Danışın","Speak now","Говорите");return}
+ el.innerHTML=`<div class="tk-box"><div class="tk-h"><div class="tk-av">${av(c.name,"xl")}</div><b>${esc(c.name)}</b>
+  <span class="tk-sub">${c.state==="live"?`<span id="tkTime">${tkClock()}</span> · ${tkU("tərcüməli zəng","translated call","звонок с переводом")}`:esc(st)}</span>
+  <label class="tk-lang"><span>${tkU("Mənim dilim","My language","Мой язык")}</span><select id="tkLang">${Object.entries(CL).map(([k,v])=>`<option value="${k}" ${k===c.lang?"selected":""}>${v}</option>`).join("")}</select></label></div>
+  ${c.state==="live"?`<div class="tk-list" id="tkList" aria-live="polite">${lines||tkHint()}</div><p class="tk-heard" id="tkHeard" dir="auto"></p><p class="tk-st" id="tkSt">${tkU("Danışın","Speak now","Говорите")}</p>`:`<div class="tk-list"></div>`}
+  <div class="tk-acts">${c.state==="ringing"?`<button type="button" class="tk-b no" id="tkNo">${tkU("Rədd et","Decline","Отклонить")}</button><button type="button" class="tk-b yes" id="tkYes">${tkU("Qəbul et","Accept","Принять")}</button>`
+   :c.state==="live"?`<button type="button" class="tk-b mic ${c.rec&&!c.speaking?"on":""}" id="tkMic" aria-pressed="${!c.muted}">${c.muted?tkU("Mikrofonu aç","Unmute","Включить микрофон"):tkU("Səssiz","Mute","Без звука")}</button><button type="button" class="tk-b no" id="tkEnd">${tkU("Bitir","End","Завершить")}</button>`
+   :c.state==="calling"?`<button type="button" class="tk-b no" id="tkEnd">${tkU("Ləğv et","Cancel","Отменить")}</button>`
+   :`<button type="button" class="tk-b" id="tkChat">${tkU("Mesaj yaz","Send a message","Написать")}</button><button type="button" class="tk-b no" id="tkClose">${tkU("Bağla","Close","Закрыть")}</button>`}</div></div>`;
+ const L=$("#tkList");if(L)L.scrollTop=L.scrollHeight}
+function tkHint(){return `<p class="ch-empty">${tkU("Adi danışın, cümləni bitirib bir an susun. Sözləriniz tərcümə olunub qarşı tərəfə səslə çatacaq.","Speak normally and pause after each sentence. Your words will be translated and read aloud to the other person.","Говорите как обычно и делайте паузу после фразы. Ваши слова переведут и озвучат собеседнику.")}</p>`}
+function tkClick(e){const b=e.target.closest("button");if(!b||!TALK)return;const c=TALK;
+ if(b.id==="tkYes"){try{speechSynthesis.speak(new SpeechSynthesisUtterance(""))}catch(x){}tkSend({type:"accept"});tkLive();return}
+ if(b.id==="tkNo"&&c.state==="ringing"){tkSend({type:"decline"});tkStop(true);return}
+ if(b.id==="tkEnd"||b.id==="tkNo"){tkStop(false);return}
+ if(b.id==="tkClose"){tkStop(true);return}
+ if(b.id==="tkChat"){const o={...c};tkStop(true);o.side==="g"?openChat({side:"g",code:o.code,ui:o.ui,title:o.name}):o.tid&&openChat({side:"d",id:o.tid,ui:"az",title:o.name});return}
+ if(b.id==="tkMic"){c.muted=!c.muted;if(c.muted){try{c.rec&&c.rec.abort()}catch(x){}c.rec=null}tkDraw();if(!c.muted)tkListen()}}
+/* Sürücü bu günün aktiv transferlərinə qulaq asır ki, qonaq zəng edəndə eşitsin */
+function tkWatch(){if(!(me&&me.role==="driver"))return;const td=todayStr();for(const t of S.transfers||[])if(t.code&&t.driverId===me.driver_id&&t.date===td&&!["done","cancelled","noshow"].includes(t.status))tkChan(t.code)}
 /* Sürücü: oxunmamış mesajlar */
-async function chatInbox(){if(!sb||!(me&&me.role==="driver")||S.mode!=="db")return;
+async function chatInbox(){if(!sb||!(me&&me.role==="driver")||S.mode!=="db")return;tkWatch();
  const {data}=await sb.rpc("chat_inbox");if(!data)return;const old=S.inbox||{};S.inbox=data;let ch=false;
  for(const [id,last] of Object.entries(data)){if(last>(old[id]||0)){ch=true;if(S.inboxReady&&!(CH&&CH.id===id)&&last>chSeen("d",id)){const t=S.transfers.find(x=>x.id===id);notify("Qonaqdan yeni mesaj",t?t.name:"","chat-"+id+"-"+last)}}}
  S.inboxReady=true;if(ch&&!busyForm())render()}
@@ -1599,7 +1704,7 @@ async function trackPage(code){
   const lg=tlang(),T=TL[lg];document.documentElement.lang=lg;$("#tlang").innerHTML=langBar(lg);$("#tpriv").textContent=T.priv;
   if(!sb){$("#tbody").innerHTML=`<div class="empty">${T.nos}</div>`;return}
   const {data,error}=await sb.rpc("track",{p_code:code});trackData=data;
-  if(data&&data.driver&&!["cancelled","noshow"].includes(data.status)){const {data:cd}=await sb.rpc("chat_guest",{p_code:code,p_after:chSeen("g",code)});gUnread=cd?(cd.msgs||[]).filter(m=>m.side==="d").length:0}
+  if(data&&data.driver&&!["cancelled","noshow"].includes(data.status)){const {data:cd}=await sb.rpc("chat_guest",{p_code:code,p_after:chSeen("g",code)});gUnread=cd?(cd.msgs||[]).filter(m=>m.side==="d").length:0;tkChan(code)}
   if(document.activeElement&&document.activeElement.id==="rateTx")return;
   $("#tbody").innerHTML=error||!data?`<div class="empty">${T.nf}</div>`:phoneView(data,false,lg);
   if(data&&["done","cancelled","noshow"].includes(data.status)&&iv){clearInterval(iv);iv=null}
