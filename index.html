@@ -671,7 +671,7 @@ function render(){
  if(S.mode==="loading"){m.innerHTML=`<p class="note">${S.stale?"Baza hələ cavab vermir, internet bağlantısını yoxlayın.":"Yüklənir…"}</p>`;return}
  if(S.mode==="home"){m.innerHTML=homeView();return}
  if(S.mode==="login"){m.innerHTML=loginView();return}
- if(S.mode==="reset"){m.innerHTML=resetView();return}
+ if(S.mode==="reset"){const f0=$("#fNewPass"),v0=f0?[f0.p1.value,f0.p2.value]:null,msg0=$("#lmsg")?.innerHTML||"";if(f0&&v0.join(""))return;m.innerHTML=resetView();const f1=$("#fNewPass");if(f1&&v0){f1.p1.value=v0[0];f1.p2.value=v0[1]}if(msg0&&$("#lmsg"))$("#lmsg").innerHTML=msg0;return}
  if(S.mode==="register"){m.innerHTML=registerView();return}
  if(S.mode==="pending"||S.mode==="blocked"){m.innerHTML=waitView();return}
  const hadQ=document.activeElement&&document.activeElement.id==="q",qPos=hadQ?document.activeElement.selectionStart:0;
@@ -1015,7 +1015,7 @@ $("#main").addEventListener("submit",async e=>{
   S.mode="loading";render();boot();return}
  if(f.id==="fVeh"){await save("vehicles",{model:o.model.trim(),plate:o.plate.trim().toUpperCase(),seats:+o.seats||4,color:o.color.trim()},"Maşın əlavə olundu")}
 });
-setInterval(()=>{if(S.mode!=="loading"&&!sel&&!document.activeElement?.matches?.("input,select,textarea"))render()},60000);
+setInterval(()=>{if(!["loading","reset","login","register","home"].includes(S.mode)&&!sel&&!document.activeElement?.matches?.("input,select,textarea")&&!busyForm())render()},60000);
 
 /* ===== Səyahət proqramı ===== */
 const TK={transfer:["Transfer","Transfer","Трансфер"],hotel:["Otel","Hotel","Отель"],tour:["Tur","Tour","Тур"],event:["Tədbir","Event","Мероприятие"],note:["Qeyd","Note","Заметка"]};
