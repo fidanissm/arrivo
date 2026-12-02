@@ -1705,7 +1705,7 @@ async function tkMicStart(){const c=TALK;if(!c||c.stream||c.demo)return true;
   const sp=ac.createScriptProcessor(4096,1,1),mute=ac.createGain();mute.gain.value=0;src.connect(sp);sp.connect(mute);mute.connect(ac.destination);c.sp=sp;c.sr=ac.sampleRate;c.pre=[];c.preLen=0;
   sp.onaudioprocess=ev=>{const d=new Float32Array(ev.inputBuffer.getChannelData(0));if(c.recording){c.seg.push(d)}else{c.pre.push(d);c.preLen+=d.length;while(c.pre.length&&c.preLen-c.pre[0].length>c.sr*.6){c.preLen-=c.pre[0].length;c.pre.shift()}}}}
  c.floor=.01;c.loudN=0;c.vad=setInterval(()=>tkVad(c),60);c.err="";tkDraw(true);return true}
-function tkMicStop(c){clearInterval(c.vad);c.recording=false;c.rec=null;try{c.sp&&(c.sp.onaudioprocess=null,c.sp.disconnect())}catch(e){}try{c.stream&&c.stream.getTracks().forEach(t=>t.stop())}catch(e){}c.stream=null;c.rec=null}
+function tkMicStop(c){clearInterval(c.vad);c.an=null;c.recording=false;c.rec=null;c.seg=[];try{c.sp&&(c.sp.onaudioprocess=null,c.sp.disconnect())}catch(e){}try{c.stream&&c.stream.getTracks().forEach(t=>t.stop())}catch(e){}c.stream=null;c.rec=null}
 function tkVad(c){if(TALK!==c||c.state!=="live"||!c.an){return}
  c.an.getFloatTimeDomainData(c.buf);let sum=0;for(const v of c.buf)sum+=v*v;const rms=Math.sqrt(sum/c.buf.length),now=Date.now();
  const dot=$("#tkLvl");if(dot)dot.style.setProperty("--lvl",Math.min(1,rms*12).toFixed(2));
@@ -1757,8 +1757,11 @@ async function tkOn(code,p){
  if(p.type==="end"){if(c.state==="ringing"){tkStop(true);return}c.state="hung";tkMicStop(c);try{speechSynthesis.cancel()}catch(e){}tkDraw();return}
  if(p.type==="line"&&c.state==="live"&&p.text){const ln={mine:false,text:String(p.text).slice(0,500),lang:p.lang||"en",tr:null,id:Date.now()+Math.random()};c.lines.push(ln);tkDraw(true);
   ln.tr=ln.lang===c.lang?ln.text:(await trx(ln.text,ln.lang,c.lang))||ln.text;if(TALK!==c)return;tkDraw(true);
-  c.speaking=true;tkDraw(true);
-  tkSay(ln.tr,c.lang,()=>{if(TALK!==c)return;c.speaking=false;c.quietUntil=Date.now()+600;tkDraw(true)})}}
+  tkPlay(c,ln.tr)}}
+/* Mikrofon açıq olanda telefon səsi qulaq dinamikinə (çox zəif) ötürür. Ona görə tərcüməni oxuyanda mikrofonu buraxırıq, sonra yenidən açırıq. */
+function tkPlay(c,text){c.speaking=true;c.playQ=(c.playQ||0)+1;tkMicStop(c);tkDraw(true);
+ let fin=false;const done=()=>{if(fin)return;fin=true;if(TALK!==c)return;if(--c.playQ>0)return;c.speaking=false;c.quietUntil=Date.now()+400;tkDraw(true);if(c.state==="live"&&!c.muted)tkMicStart()};
+ setTimeout(done,Math.max(6000,String(text).length*140)+4000);setTimeout(()=>tkSay(text,c.lang,done),150)}
 function tkWho(code,p){
  if(trackCode&&code===trackCode)return {code,side:"g",ui:tlang(),name:trackData&&trackData.driver?String(trackData.driver).split(" ")[0]:"Arrivo"};
  const t=(S.transfers||[]).find(x=>x.code===code);if(t)return {code,side:"d",ui:"az",name:t.name,tid:t.id};return null}
@@ -1787,8 +1790,8 @@ function tkClick(e){const b=e.target.closest("button");if(!b||!TALK)return;const
  if(b.id==="tkEnd"||b.id==="tkNo"){tkStop(false);return}
  if(b.id==="tkClose"){tkStop(true);return}
  if(b.id==="tkChat"){const o={...c};tkStop(true);o.side==="g"?openChat({side:"g",code:o.code,ui:o.ui,title:o.name}):o.tid&&openChat({side:"d",id:o.tid,ui:"az",title:o.name});return}
- if(b.dataset.tksay){const l=c.lines.find(x=>String(x.id)===b.dataset.tksay);if(l&&l.tr){c.speaking=true;tkDraw(true);tkSay(l.tr,c.lang,()=>{if(TALK!==c)return;c.speaking=false;tkDraw(true)})}return}
- if(b.id==="tkMic"){c.muted=!c.muted;if(!c.stream&&!c.muted)tkMicStart();tkDraw(true);return}}
+ if(b.dataset.tksay){const l=c.lines.find(x=>String(x.id)===b.dataset.tksay);if(l&&l.tr)tkPlay(c,l.tr);return}
+ if(b.id==="tkMic"){c.muted=!c.muted;if(c.muted)tkMicStop(c);else if(!c.stream&&!c.speaking)tkMicStart();tkDraw(true);return}}
 /* Sürücü bu günün aktiv transferlərinə qulaq asır ki, qonaq zəng edəndə eşitsin */
 function tkWatch(){if(!(me&&me.role==="driver"))return;const td=todayStr();for(const t of S.transfers||[])if(t.code&&t.driverId===me.driver_id&&t.date===td&&!["done","cancelled","noshow"].includes(t.status))tkChan(t.code)}
 /* Sürücü: oxunmamış mesajlar */
