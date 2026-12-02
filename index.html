@@ -1317,7 +1317,7 @@ async function loadMarket(){const {data,error}=await sb.rpc("market");if(error)r
 const canNotify=()=>"Notification" in window;
 let swReg=null;
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").then(r=>{swReg=r}).catch(()=>{});
-function beep(){try{const a=beep.c||(beep.c=new(window.AudioContext||window.webkitAudioContext)());const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.setValueAtTime(.0001,a.currentTime);g.gain.exponentialRampToValueAtTime(.2,a.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.45);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+.5)}catch(e){}}
+function beep(){try{const a=audioCtx();if(!a)return;const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.setValueAtTime(.0001,a.currentTime);g.gain.exponentialRampToValueAtTime(.2,a.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+.45);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+.5)}catch(e){}}
 let unseen=0;const baseTitle=document.title;
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){unseen=0;document.title=baseTitle}});
 function notify(title,body,tag){toast(title+(body?": "+body:""));beep();
@@ -1656,13 +1656,23 @@ function cloudCode(){return me&&["driver","coordinator"].includes(me.role)?null:
 async function cloudTTS(text,lang){if(azCloudOff||!sb)return null;const code=cloudCode();if(!code&&!(me&&["driver","coordinator"].includes(me.role)))return null;
  try{let tok=CONFIG.SUPABASE_ANON_KEY;if(!code){const {data:{session}}=await sb.auth.getSession();if(!session)return null;tok=session.access_token}
   const r=await fetch(CONFIG.SUPABASE_URL+"/functions/v1/tts",{method:"POST",headers:{Authorization:"Bearer "+tok,apikey:CONFIG.SUPABASE_ANON_KEY,"content-type":"application/json"},body:JSON.stringify({text,lang,code})});
-  if(!r.ok){if([404,503].includes(r.status))azCloudOff=true;return null}return await r.arrayBuffer()}catch(e){return null}}
+  if(!r.ok){sayErr="server "+r.status;if([404,503].includes(r.status))azCloudOff=true;return null}return await r.arrayBuffer()}catch(e){sayErr="net";return null}}
+let sayErr="",AUD=null,AUD_OK=false,sayErrT=0;
+function audEl(){if(!AUD){AUD=new Audio();AUD.preload="auto";AUD.setAttribute("playsinline","")}return AUD}
+function silentWav(){const n=1600,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};w(0,"RIFF");v.setUint32(4,36+n*2,true);w(8,"WAVE");w(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);return URL.createObjectURL(new Blob([b],{type:"audio/wav"}))}
+/* İlk toxunuşda səs elementini "açırıq" ki, sonra kodla oxuda bilək (iPhone/Android) */
+function unlockAud(){if(AUD_OK)return;const a=audEl();if(a.src&&!a.paused)return;a.src=silentWav();try{const p=a.play();p&&p.then&&p.then(()=>{AUD_OK=true}).catch(()=>{})}catch(e){}}
+function playAud(buf,done){return new Promise(res=>{const a=audEl();try{a.pause()}catch(e){}const u=URL.createObjectURL(new Blob([buf],{type:"audio/mpeg"}));let st=0;
+ a.onended=()=>{if(st===1){st=2;done&&done()}};a.onerror=()=>{if(st===0){st=3;sayErr="decode";res(false)}};a.src=u;a.muted=false;a.volume=1;
+ let p;try{p=a.play()}catch(e){sayErr="play "+e.name;return res(false)}
+ if(p&&p.then)p.then(()=>{AUD_OK=true;if(st===0){st=1;res(true)}}).catch(e=>{if(st===0){st=3;sayErr="play "+(e&&e.name);res(false)}});else{st=1;res(true)}})}
+function sayFail(ui){if(Date.now()-sayErrT<8000)return;sayErrT=Date.now();toast((ui==="az"||!ui?"Səs oxunmadı":"Sound failed")+" ("+(sayErr||"?")+")");clearTimeout(tt);tt=setTimeout(()=>$("#toast").classList.remove("on"),6000)}
 /* Səsi artıq açılmış audio kanalından oxuyuruq — telefonlar <audio> elementini bloklaya bilir */
-async function playBuf(buf,done){const ac=audioCtx();if(!ac)return false;try{if(ac.state!=="running")await ac.resume().catch(()=>{});
- const ab=await ac.decodeAudioData(buf.slice(0));const src=ac.createBufferSource();src.buffer=ab;src.connect(ac.destination);try{azAudio&&azAudio.stop()}catch(e){}azAudio=src;src.onended=()=>done&&done();src.start();return true}catch(e){return false}}
+async function playBuf(buf,done){const ac=audioCtx();if(!ac){sayErr+=" / no ctx";return false}try{if(ac.state!=="running")await ac.resume().catch(()=>{});
+ const ab=await ac.decodeAudioData(buf.slice(0));const src=ac.createBufferSource();src.buffer=ab;src.connect(ac.destination);try{azAudio&&azAudio.stop()}catch(e){}azAudio=src;src.onended=()=>done&&done();src.start();return true}catch(e){sayErr+=" / ctx "+(e&&e.name||"err")+" "+ac.state;return false}}
 async function sayText(text,lang,done,ui){
  const vs0=await voicesReady(),hasV=vs0.some(v=>String(v.lang||"").toLowerCase().startsWith(lang));
- if(lang==="az"||!hasV){const buf=await cloudTTS(text,lang);if(buf){try{speechSynthesis.cancel()}catch(e){}if(await playBuf(buf,done))return true}}
+ if(lang==="az"||!hasV){sayErr="";const buf=await cloudTTS(text,lang);if(buf){try{speechSynthesis.cancel()}catch(e){}if(await playAud(buf,done)||await playBuf(buf,done))return true}if(lang==="az"||sayErr)sayFail(ui)}
  const vs=await voicesReady(),norm=x=>String(x||"").toLowerCase().replace("_","-"),pick=l=>vs.find(v=>norm(v.lang).startsWith(l));
  let v=pick(lang),t=text;if(!v&&lang==="az"){v=pick("tr");t=text.replace(/ə/g,"e").replace(/Ə/g,"E")}
  if(!v){if(!sayWarned[lang]){sayWarned[lang]=1;const n=CL[lang]||lang;toast(({az:`Telefonunuzda ${n} səsi yoxdur, tərcüməni ekranda oxuyun.`,ru:`На телефоне нет голоса для языка «${n}». Читайте перевод на экране.`})[ui]||`Your phone has no ${n} voice. Please read the translation on screen.`)}
@@ -1693,7 +1703,7 @@ function soundGate(ui){if(SOUND_OK||document.getElementById("sgate"))return;cons
  const b=document.createElement("button");b.id="sgate";b.type="button";b.className="sgate";b.innerHTML=`<span aria-hidden="true">🔔</span><span>${esc(L[0])}</span><b>${esc(L[1])}</b>`;
  b.onclick=async()=>{SOUND_OK=true;b.remove();audioCtx();try{beep()}catch(e){}try{if(canNotify()&&Notification.permission==="default")await Notification.requestPermission()}catch(e){}};document.body.appendChild(b)}
 let AUDIO_CTX=null;function audioCtx(){try{AUDIO_CTX=AUDIO_CTX||new (window.AudioContext||window.webkitAudioContext)();if(AUDIO_CTX.state==="suspended")AUDIO_CTX.resume();return AUDIO_CTX}catch(e){return null}}
-document.addEventListener("pointerdown",e=>{if(!(e.target&&e.target.closest&&e.target.closest("#sgate"))){SOUND_OK=true;document.getElementById("sgate")?.remove()}audioCtx();try{if(!audioCtx.tts){audioCtx.tts=1;const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}}catch(e){}},{capture:true,passive:true});
+document.addEventListener("pointerdown",e=>{if(!(e.target&&e.target.closest&&e.target.closest("#sgate"))){SOUND_OK=true;document.getElementById("sgate")?.remove()}audioCtx();try{if(!audioCtx.tts){audioCtx.tts=1;const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}}catch(e){}unlockAud()},{capture:true,passive:true});
 function tkStop(silent){if(!TALK)return;const c=TALK;clearTimeout(c.rt);clearInterval(c.tick);tkRing(false);c.state="ended";tkMicStop(c);try{speechSynthesis.cancel()}catch(e){}
  if(!silent)tkSend({type:"end"});TALK=null;document.getElementById("talk")?.remove();if(!CH)document.body.classList.remove("chat-on")}
 function tkLive(){if(!TALK)return;tkRing(false);clearTimeout(TALK.rt);TALK.state="live";TALK.t0=Date.now();tkDraw();tkMicStart()}
