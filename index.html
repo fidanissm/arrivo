@@ -467,6 +467,35 @@ input,select,textarea,.tools input[type=search]{border-radius:12px}
 .tp-gl li>span{display:grid}.tp-gl .mut{font-size:13px}
 .tp-gform{display:grid;grid-template-columns:2fr 1.4fr 70px auto;gap:8px}.tp-gform .btn{width:auto;padding:0 14px}
 @media(max-width:600px){.tp-gform{grid-template-columns:1fr 1fr}.tp-gform input[name=name]{grid-column:1/-1}}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ch-badge{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;margin-left:6px;border-radius:11px;background:var(--coral);color:#fff;font-size:12px;font-weight:800;line-height:1}
+.ch-open{width:100%}.ch-dot{border:0;background:none;font-size:18px;cursor:pointer;padding:4px}
+body.chat-on{overflow:hidden}
+.chat{position:fixed;inset:0;z-index:2000;background:rgba(10,12,30,.45);display:flex;justify-content:flex-end;align-items:flex-end}
+.ch-box{background:var(--card);color:var(--ink);width:100%;height:100%;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+@media(min-width:700px){.chat{padding:20px}.ch-box{width:420px;height:min(680px,100%);border-radius:20px;overflow:hidden}}
+.ch-h{display:flex;align-items:center;gap:8px;padding:12px 12px 12px 16px;border-bottom:1px solid var(--line)}
+.ch-t{flex:1;min-width:0}.ch-t b{display:block;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ch-t span{font-size:12.5px;color:var(--mut)}
+.ch-lang select{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--ink);padding:0 8px;font:inherit;font-size:14px;max-width:130px}
+.ch-list{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+.ch-m{max-width:82%;padding:9px 12px;border-radius:16px;display:grid;gap:3px}
+.ch-m p{margin:0;font-size:16px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.ch-m.me{align-self:flex-end;background:var(--indigo);color:#fff;border-bottom-right-radius:5px}
+.ch-m.them{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:5px}
+.ch-o{font-size:12.5px;color:var(--mut);border-top:1px dashed var(--line);padding-top:3px}
+.ch-tm{font-size:11.5px;opacity:.7;display:flex;align-items:center;gap:4px;justify-content:flex-end}
+.ch-say{border:0;background:none;cursor:pointer;font-size:15px;padding:2px 4px}
+.ch-empty{margin:auto;text-align:center;color:var(--mut);font-size:14.5px;max-width:280px}
+.ch-q{display:flex;gap:6px;overflow-x:auto;padding:8px 12px 0;scrollbar-width:none}
+.ch-q button{flex:none;border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:18px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+.ch-f{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.ch-f input{flex:1;min-width:0;height:48px;border-radius:24px;border:1px solid var(--line);background:var(--card2);color:var(--ink);padding:0 16px;font:inherit;font-size:16px}
+.ch-f .btn{width:auto;padding:0 18px;border-radius:24px;height:48px}
+.ch-mic{flex:none;width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--card2);color:var(--ink);cursor:pointer;display:grid;place-items:center}
+.ch-mic.on{background:var(--coral);color:#fff;border-color:var(--coral);animation:chp 1.2s infinite}
+@keyframes chp{50%{box-shadow:0 0 0 8px rgba(255,122,89,.25)}}
+@media(prefers-reduced-motion:reduce){.ch-mic.on{animation:none}}
+.ch-closed{margin:0;padding:14px;text-align:center;color:var(--mut);border-top:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -689,9 +718,10 @@ function driver(){
     <div style="grid-column:1/-1"><span class="mut">${c.arr?"Aparılacaq ünvan":"Götürüləcək ünvan"}</span><b>${esc(t.address||"—")}</b></div>${!c.air&&t.dest?`<div style="grid-column:1/-1"><span class="mut">${t.type==="city"?"Haraya":"Marşrut"}</span><b>${esc(t.dest)}</b></div>`:""}
     ${t.note?`<div style="grid-column:1/-1"><span class="mut">Qeyd</span><b>${esc(t.note)}</b></div>`:""}</div>
    ${nx?`<button class="btn big" data-adv="${esc(t.id)}">${nx[1]}</button>`:""}
+   <button class="btn sec ch-open" data-chat="${esc(t.id)}" style="width:100%;margin-top:8px">Qonağa yaz${chUnread(t.id)?` <span class="ch-badge">yeni</span>`:""}</button>
    ${isMe&&["enroute","arrived","pickedup"].includes(t.status)?`<p class="geo" id="geoSt">${geoText()}</p><p class="note" style="text-align:center;margin:2px 0 0;font-size:12px">Transfer bitənə qədər bu səhifəni açıq saxlayın.</p>`:""}
    <div class="dbtns"><button class="btn sec" data-sign="${esc(t.id)}">Ad lövhəsi</button>${t.status==="arrived"?`<button class="btn sec" data-noshow="${esc(t.id)}">Gəlmədi</button>`:`<button class="btn sec" data-cust="${esc(t.id)}">Müştəri linki</button>`}</div></div>`};
- const small=t=>{const c=calc(t);return `<div class="job small" data-pick="${esc(t.id)}">${av(t.name)}<div><b>${esc(t.name)}</b><br><span class="mut" style="font-size:13px">${c.arr?"Eniş":c.air?"Otel":"Götürmə"} ${hm(c.pick)} · ${esc(c.air?t.flight||"":short(t.dest||hrsL(t),20))}</span></div><span class="st s-${esc(t.status)}">${dots(t)}</span></div>`};
+ const small=t=>{const c=calc(t);return `<div class="job small" data-pick="${esc(t.id)}">${av(t.name)}<div><b>${esc(t.name)}</b><br><span class="mut" style="font-size:13px">${c.arr?"Eniş":c.air?"Otel":"Götürmə"} ${hm(c.pick)} · ${esc(c.air?t.flight||"":short(t.dest||hrsL(t),20))}</span></div>${chUnread(t.id)?`<button class="ch-dot" data-chat="${esc(t.id)}" aria-label="Qonaqdan yeni mesaj">💬</button>`:""}<span class="st s-${esc(t.status)}">${dots(t)}</span></div>`};
  return `${isMe?"":`<p class="note">Koordinator kimi istənilən sürücünün ekranına baxa bilərsiniz:</p>
  <div class="dsel">${S.drivers.map(x=>`<button data-drv="${esc(x.id)}" aria-pressed="${x.id===S.driverId}">${av(x.name,"sm")}${esc(x.name.split(" ")[0])}</button>`).join("")}</div>`}
  <h2 style="margin:4px 0 4px;font-size:22px">Salam, ${esc(d.name.split(" ")[0])}!</h2>
@@ -754,7 +784,8 @@ function phoneView(d,preview,lg){
    <textarea id="rateTx" maxlength="500" placeholder="${T.rateTx}"></textarea>
    <button class="btn" id="rateGo" disabled>${T.send}</button></div>`):""}
   <div class="ph-foot">${c.arr?`<p class="note">${T.sign}</p>`:""}
-   ${!preview&&tel?`<a class="btn callb" href="tel:${esc(tel)}">${T.call}</a>`:""}${preview||""}</div></div>`;
+   ${!preview&&d.driver&&!["cancelled","noshow"].includes(d.status)?`<button type="button" class="btn callb ch-open" id="chatB">${({az:"Sürücüyə yaz",en:"Message your driver",ru:"Написать водителю"})[lg]||"Message your driver"}${gUnread?` <span class="ch-badge">${gUnread}</span>`:""}</button>`:""}
+   ${!preview&&tel?`<a class="btn callb sec" href="tel:${esc(tel)}">${T.call}</a>`:""}${preview||""}</div></div>`;
 }
 function cust(){
  const list=dayList();
@@ -1469,6 +1500,97 @@ async function onPos(p){const c=p.coords,now=Date.now(),pos=[c.latitude,c.longit
  S.geo=error?"err":"ok";geoShow()}
 const pend=new Set();let qt;
 function queue(t){if(!["transfers","drivers","vehicles","staff"].includes(t))return;if(t==="staff"&&me?.role!=="coordinator")return;pend.add(t);clearTimeout(qt);qt=setTimeout(async()=>{const ts=[...pend];pend.clear();await Promise.all(ts.map(load));render()},400)}
+/* ===== Çat: sürücü ↔ qonaq, nömrəsiz, avtomatik tərcümə ===== */
+const CL={az:"Azərbaycanca",en:"English",ru:"Русский",ar:"العربية",tr:"Türkçe",fa:"فارسی",de:"Deutsch",zh:"中文"};
+const SRL={az:"az-AZ",en:"en-US",ru:"ru-RU",ar:"ar-SA",tr:"tr-TR",fa:"fa-IR",de:"de-DE",zh:"zh-CN"};
+const CQR={d:[{az:"Çatdım, gözləyirəm"},{az:"Ad lövhəsi ilə çıxışda gözləyirəm"},{az:"5 dəqiqəyə çatıram"},{az:"Tıxac var, bir az gecikirəm"},{az:"Harada olduğunuzu yazın, zəhmət olmasa"}],
+ g:[{az:"Endim",en:"I have landed",ru:"Я приземлился"},{az:"Baqajı gözləyirəm",en:"Waiting for my baggage",ru:"Жду багаж"},{az:"Çıxışdayam",en:"I am at the exit",ru:"Я у выхода"},{az:"Sizi görə bilmirəm",en:"I can't see you",ru:"Я вас не вижу"}]};
+const trC=new Map();
+async function trx(text,from,to){if(!text||!from||from===to)return text;const k=from+"|"+to+"|"+text;if(trC.has(k))return trC.get(k);
+ try{const r=await fetch("https://api.mymemory.translated.net/get?q="+encodeURIComponent(text)+"&langpair="+from+"|"+to).then(r=>r.json());
+  const o=r&&+r.responseStatus===200&&r.responseData&&r.responseData.translatedText;
+  if(o&&!/MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID LANGUAGE/i.test(o)){const t=String(o).replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&amp;/g,"&");trC.set(k,t);return t}}catch(e){}
+ return null}
+let CH=null,gUnread=0,trackData=null;
+const chSR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function chatLang(side){try{const v=localStorage.getItem("arrivo_cl_"+side);if(CL[v])return v}catch(e){}if(side==="d")return "az";const n=(navigator.language||"en").slice(0,2).toLowerCase();return CL[n]?n:"en"}
+function chSeenKey(side,key){return "arrivo_seen_"+side+"_"+key}
+function chSeen(side,key){try{return +localStorage.getItem(chSeenKey(side,key))||0}catch(e){return 0}}
+function chSetSeen(side,key,id){try{if(id>chSeen(side,key))localStorage.setItem(chSeenKey(side,key),String(id))}catch(e){}}
+function openChat(o){closeChat();
+ CH={...o,msgs:[],last:0,open:true,lang:chatLang(o.side),tr:{},q:null};
+ const el=document.createElement("div");el.id="chat";el.className="chat";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",o.title);
+ document.body.appendChild(el);document.body.classList.add("chat-on");
+ el.addEventListener("click",chClick);el.addEventListener("submit",chSubmit);el.addEventListener("change",e=>{if(e.target.id==="chLang"){CH.lang=e.target.value;try{localStorage.setItem("arrivo_cl_"+CH.side,CH.lang)}catch(x){}CH.q=null;drawChat(true)}});
+ if(CH.demo){CH.msgs=[{id:1,side:"g",lang:"ar",body:"مرحبا، لقد هبطت. أنا عند المخرج 2",at:new Date().toISOString()}];CH.last=1}
+ drawChat(true);if(!CH.demo){pollChat();CH.iv=setInterval(pollChat,4000)}
+ setTimeout(()=>$("#chIn")?.focus(),50)}
+function closeChat(){if(!CH)return;clearInterval(CH.iv);try{CH.rec&&CH.rec.abort()}catch(e){}try{speechSynthesis.cancel()}catch(e){}
+ const s=CH;CH=null;document.getElementById("chat")?.remove();document.body.classList.remove("chat-on");s.onClose&&s.onClose()}
+async function pollChat(){if(!CH||CH.demo||!sb)return;const c=CH;
+ const {data,error}=c.side==="g"?await sb.rpc("chat_guest",{p_code:c.code,p_after:c.last}):await sb.rpc("chat_drv",{p_id:c.id,p_after:c.last});
+ if(CH!==c||error||!data)return;
+ c.open=!!data.open;const nw=(data.msgs||[]).filter(m=>m.id>c.last);
+ if(nw.length){c.msgs.push(...nw);c.last=Math.max(...c.msgs.map(m=>m.id))}
+ if(nw.length||c.firstDone!==true){c.firstDone=true;drawChat(false)}else chOpenState()}
+function chOpenState(){const f=$("#chF"),n=$("#chClosed"),q=$("#chQ");if(!f||!CH)return;f.hidden=!CH.open;n.hidden=CH.open;if(q)q.hidden=!CH.open}
+function chU(a,e,r){return ({az:a,en:e,ru:r})[CH&&CH.ui]||e}
+function chTime(s){const d=new Date(s);return isNaN(d)?"":String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")}
+function drawChat(full){const el=$("#chat");if(!el||!CH)return;const c=CH;
+ if(full){el.innerHTML=`<div class="ch-box"><div class="ch-h"><div class="ch-t"><b>${esc(c.title)}</b><span>${chU("Mesajlar avtomatik tərcümə olunur","Messages are translated automatically","Сообщения переводятся автоматически")}</span></div>
+  <label class="ch-lang"><span class="sr-only">${chU("Mənim dilim","My language","Мой язык")}</span><select id="chLang">${Object.entries(CL).map(([k,v])=>`<option value="${k}" ${k===c.lang?"selected":""}>${v}</option>`).join("")}</select></label>
+  <button type="button" class="x" id="chX" aria-label="${chU("Bağla","Close","Закрыть")}">×</button></div>
+  <div class="ch-list" id="chList" aria-live="polite"></div>
+  <div class="ch-q" id="chQ"></div>
+  <form id="chF" class="ch-f"><input id="chIn" maxlength="500" autocomplete="off" dir="auto" placeholder="${esc(c.side==="d"?"Mesaj yazın…":chU("Mesaj yazın…","Type a message…","Напишите сообщение…"))}" aria-label="${chU("Mesaj","Message","Сообщение")}">
+  ${chSR?`<button type="button" class="ch-mic" id="chMic" aria-label="${chU("Səslə yaz","Speak","Сказать голосом")}" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12z"/></svg></button>`:""}
+  <button class="btn" id="chGo">${chU("Göndər","Send","Отправить")}</button></form>
+  <p class="ch-closed" id="chClosed" hidden>${chU("Bu çat bağlanıb.","This chat is closed.","Этот чат закрыт.")}</p></div>`;
+  chQuick()}
+ const L=$("#chList");if(!L)return;const atEnd=L.scrollHeight-L.scrollTop-L.clientHeight<60;
+ L.innerHTML=c.msgs.length?c.msgs.map(m=>{const mine=m.side===c.side,same=m.lang===c.lang,t=mine||same?m.body:c.tr[m.id];
+  return `<div class="ch-m ${mine?"me":"them"}"><p dir="auto">${t==null?`<span class="mut">${chU("Tərcümə olunur…","Translating…","Перевод…")}</span>`:esc(t)}</p>
+   ${!mine&&!same?`<span class="ch-o" dir="auto">${esc(CL[m.lang]||m.lang)}: ${esc(m.body)}</span>`:""}
+   <span class="ch-tm">${chTime(m.at)}${!mine&&t?` <button type="button" class="ch-say" data-say="${m.id}" aria-label="${chU("Səsli oxu","Read aloud","Прочитать вслух")}">🔊</button>`:""}</span></div>`}).join("")
+  :`<p class="ch-empty">${c.side==="d"?"Qonağa yazın. O, mesajı öz dilində oxuyacaq.":chU("Sürücüyə yazın. O, mesajı öz dilində oxuyacaq.","Write to your driver. They will read it in their language.","Напишите водителю. Он прочитает сообщение на своём языке.")}</p>`;
+ if(atEnd||full)L.scrollTop=L.scrollHeight;
+ const them=c.msgs.filter(m=>m.side!==c.side);if(them.length&&!c.demo)chSetSeen(c.side,c.side==="g"?c.code:c.id,Math.max(...them.map(m=>m.id)));
+ chOpenState();
+ const need=c.msgs.filter(m=>m.side!==c.side&&m.lang!==c.lang&&!(m.id in c.tr));
+ for(const m of need){c.tr[m.id]=null;trx(m.body,m.lang,c.lang).then(t=>{if(CH!==c)return;c.tr[m.id]=t||m.body;drawChat(false)})}}
+async function chQuick(){const c=CH,box=$("#chQ");if(!box)return;
+ const list=CQR[c.side].map(q=>q[c.lang]?{t:q[c.lang],l:c.lang}:q[c.ui]&&c.lang===c.ui?{t:q[c.ui],l:c.ui}:{t:q.en||q.az,l:q.en?"en":"az",tr:true});
+ const draw=()=>{box.innerHTML=list.map((q,i)=>`<button type="button" data-chq="${i}">${esc(q.show||q.t)}</button>`).join("")};draw();c.qr=list;
+ for(const q of list)if(q.tr){const t=await trx(q.t,q.l,c.lang);if(CH!==c)return;if(t){q.show=t;q.t=t;q.l=c.lang;draw()}}}
+async function chSend(body,lang){const c=CH;body=String(body||"").trim();if(!c||!body)return false;
+ if(c.demo){const id=c.last+1;c.msgs.push({id,side:c.side,lang,body,at:new Date().toISOString()});c.last=id;drawChat(false);
+  if(!c.replied){c.replied=true;setTimeout(()=>{if(CH!==c)return;c.msgs.push({id:c.last+1,side:"g",lang:"ar",body:"شكرا، أراك قريبا",at:new Date().toISOString()});c.last++;drawChat(false)},2500)}return true}
+ const {error}=c.side==="g"?await sb.rpc("chat_guest_send",{p_code:c.code,p_body:body,p_lang:lang}):await sb.rpc("chat_drv_send",{p_id:c.id,p_body:body,p_lang:lang});
+ if(error){toast(error.message);return false}await pollChat();return true}
+async function chSubmit(e){if(e.target.id!=="chF")return;e.preventDefault();const i=$("#chIn"),b=$("#chGo");if(!i.value.trim())return;
+ b.disabled=true;const ok=await chSend(i.value,CH.lang);b.disabled=false;if(ok){i.value="";i.focus()}}
+function chClick(e){const b=e.target.closest("button");if(!b||!CH)return;
+ if(b.id==="chX"){closeChat();return}
+ if(b.dataset.chq!=null){const q=CH.qr&&CH.qr[+b.dataset.chq];if(q)chSend(q.t,q.l);return}
+ if(b.dataset.say){const m=CH.msgs.find(x=>String(x.id)===b.dataset.say);if(!m)return;const t=m.lang===CH.lang?m.body:CH.tr[m.id]||m.body;
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=SRL[m.lang===CH.lang||CH.tr[m.id]?CH.lang:m.lang]||"en-US";speechSynthesis.speak(u)}catch(x){}return}
+ if(b.id==="chMic"){if(CH.rec){CH.rec.stop();return}
+  const r=new chSR(),i=$("#chIn"),base=i.value?i.value.trim()+" ":"";r.lang=SRL[CH.lang]||"en-US";r.interimResults=true;r.continuous=false;
+  r.onresult=ev=>{i.value=base+[...ev.results].map(x=>x[0].transcript).join("")};
+  r.onerror=ev=>{if(ev.error==="not-allowed")toast(chU("Mikrofona icazə verin","Allow microphone access","Разрешите доступ к микрофону"))};
+  r.onend=()=>{if(CH)CH.rec=null;b.setAttribute("aria-pressed","false");b.classList.remove("on")};
+  CH.rec=r;b.setAttribute("aria-pressed","true");b.classList.add("on");try{r.start()}catch(x){CH.rec=null}}}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&CH)closeChat()});
+/* Sürücü: oxunmamış mesajlar */
+async function chatInbox(){if(!sb||!(me&&me.role==="driver")||S.mode!=="db")return;
+ const {data}=await sb.rpc("chat_inbox");if(!data)return;const old=S.inbox||{};S.inbox=data;let ch=false;
+ for(const [id,last] of Object.entries(data)){if(last>(old[id]||0)){ch=true;if(S.inboxReady&&!(CH&&CH.id===id)&&last>chSeen("d",id)){const t=S.transfers.find(x=>x.id===id);notify("Qonaqdan yeni mesaj",t?t.name:"","chat-"+id+"-"+last)}}}
+ S.inboxReady=true;if(ch&&!busyForm())render()}
+function chUnread(id){const l=(S.inbox||{})[id]||0;return l>chSeen("d",id)}
+document.addEventListener("click",e=>{const b=e.target.closest("#chatB,[data-chat]");if(!b)return;
+ if(b.id==="chatB"){e.preventDefault();openChat({side:"g",code:trackCode,ui:tlang(),title:trackData&&trackData.driver?String(trackData.driver).split(" ")[0]:"Arrivo",onClose:()=>{gUnread=0;trackGo&&trackGo()}});return}
+ e.preventDefault();e.stopPropagation();const t=S.transfers.find(x=>x.id===b.dataset.chat);if(!t)return;
+ openChat({side:"d",id:t.id,ui:"az",demo:!!S.demo,title:t.name,onClose:()=>{if(!busyForm())render()}})},true);
 async function trackPage(code){
  document.body.classList.add("track");
  $("#main").innerHTML=`<div id="tlang"></div><div class="tmapw" id="tmapw" hidden><div id="tmap"></div><p class="tmap-n" id="tmapN"></p></div><div id="tbody"></div><p class="legal-links"><a href="#mexfilik" id="tpriv"></a></p>`;
@@ -1476,7 +1598,8 @@ async function trackPage(code){
  const go=trackGo=async()=>{
   const lg=tlang(),T=TL[lg];document.documentElement.lang=lg;$("#tlang").innerHTML=langBar(lg);$("#tpriv").textContent=T.priv;
   if(!sb){$("#tbody").innerHTML=`<div class="empty">${T.nos}</div>`;return}
-  const {data,error}=await sb.rpc("track",{p_code:code});
+  const {data,error}=await sb.rpc("track",{p_code:code});trackData=data;
+  if(data&&data.driver&&!["cancelled","noshow"].includes(data.status)){const {data:cd}=await sb.rpc("chat_guest",{p_code:code,p_after:chSeen("g",code)});gUnread=cd?(cd.msgs||[]).filter(m=>m.side==="d").length:0}
   if(document.activeElement&&document.activeElement.id==="rateTx")return;
   $("#tbody").innerHTML=error||!data?`<div class="empty">${T.nf}</div>`:phoneView(data,false,lg);
   if(data&&["done","cancelled","noshow"].includes(data.status)&&iv){clearInterval(iv);iv=null}
@@ -1529,6 +1652,7 @@ async function boot(){
  if(hasCo&&me.role==="coordinator"){$('.tab[data-r="market"]').hidden=false;$('.tab[data-r="report"]').hidden=false;await loadMarket();
   setInterval(async()=>{if(S.mode==="db"&&!sel&&!busyForm()){await loadMarket();render()}},30000)}
  S.mode="db";render();
+ if(me.role==="driver"){chatInbox();setInterval(chatInbox,15000)}
  sb.channel("arrivo").on("postgres_changes",{event:"*",schema:"public"},p=>{const n=p.new||{};
   if(p.table==="transfers"&&me){
    if(me.role==="coordinator"&&p.eventType==="INSERT"&&n.request_id){notify("Müştəri təklifinizi seçdi!",`${n.name} · ${nice(n.date)} ${n.sched}`,"won-"+n.id);loadMarket()}
