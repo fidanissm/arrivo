@@ -519,6 +519,8 @@ body.chat-on{overflow:hidden}
 .auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--card2);border:1px solid var(--line);margin:6px 0 18px}
 .auth-tabs button{height:42px;border:0;border-radius:10px;background:none;color:var(--mut);font:inherit;font-weight:700;font-size:15px;cursor:pointer}
 .auth-tabs button[aria-selected="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.lmsg-ok{background:color-mix(in srgb,var(--green) 12%,transparent);color:var(--ink);border-radius:12px;padding:10px 12px}
+.lmsg-warn{background:color-mix(in srgb,var(--amber) 14%,transparent);color:var(--ink);border-radius:12px;padding:10px 12px}
 </style>
 </head>
 <body>
@@ -567,6 +569,7 @@ const uid=()=>Math.random().toString(36).slice(2,10);
 const CONFIG=Object.assign({SUPABASE_URL:"",SUPABASE_ANON_KEY:""},window.ARRIVO_CONFIG||{});
 const FST={Expected:"planlaşdırılıb",Unknown:"",CheckIn:"qeydiyyat",Boarding:"minik",GateClosed:"qapı bağlı",Departed:"qalxdı",EnRoute:"havada",Approaching:"enişə gəlir",Arrived:"endi",Delayed:"gecikir",Canceled:"ləğv",CanceledUncertain:"ləğv ola bilər",Diverted:"yönləndirildi"};
 let recovering=/type=recovery/.test(location.hash);
+try{if(recovering)sessionStorage.setItem("arrivo_recover","1");else if(sessionStorage.getItem("arrivo_recover"))recovering=true}catch(e){}
 const authErr=(location.hash.match(/error_description=([^&]+)/)||[])[1];
 const sb=CONFIG.SUPABASE_URL&&CONFIG.SUPABASE_ANON_KEY&&window.supabase?window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY):null;
 let me=null;
@@ -921,10 +924,14 @@ $("#main").addEventListener("click",async e=>{
  if(g("#logout2")){await sb.auth.signOut();return}
  if(g("#recheck")){S.mode="loading";render();boot();return}
  if(g("#notifOn")){beep();await Notification.requestPermission().catch(()=>{});render();if(Notification.permission==="granted")notify(t3("Bildirişlər açıqdır","Notifications are on","Уведомления включены"),t3("Yeni hadisələr burada görünəcək","Updates will appear here","Новости появятся здесь"),"on");return}
- if(b=g("#forgot")){const em=($("#fLogin")?.email?.value||"").trim().toLowerCase();
-  if(!/^\S+@\S+\.\S+$/.test(em)){$("#lmsg").textContent=t3("Əvvəlcə yuxarıda e-poçtunuzu yazın, sonra yenidən basın.","Enter your email above first, then tap again.","Сначала введите e-mail выше, затем нажмите снова.");return}
-  b.disabled=true;const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});b.disabled=false;
-  $("#lmsg").textContent=error?(/rate|seconds/i.test(error.message)?t3("Bir az gözləyin, sonra yenidən cəhd edin.","Please wait a bit and try again.","Подождите немного и попробуйте снова."):t3("Xəta: ","Error: ","Ошибка: ")+error.message):t3("Parolu yeniləmək üçün link "+em+" ünvanına göndərildi. Spam qovluğuna da baxın.","A password reset link was sent to "+em+". Check your spam folder too.","Ссылка для сброса пароля отправлена на "+em+". Проверьте и папку «Спам».");return}
+ if(b=g("#forgot")){const inp=$("#fLogin")?.email,em=(inp?.value||"").trim().toLowerCase(),msg=$("#lmsg");
+  if(!/^\S+@\S+\.\S+$/.test(em)){msg.textContent=t3("Əvvəlcə yuxarıda e-poçtunuzu yazın, sonra \"Parolu unutmusunuz?\" düyməsinə yenidən basın.","Enter your email above first, then tap \"Forgot password?\" again.","Сначала введите e-mail выше, затем снова нажмите «Забыли пароль?».");msg.className="note lmsg-warn";inp?.focus();toast(t3("E-poçtunuzu yazın","Enter your email","Введите e-mail"));return}
+  if(b.dataset.wait)return;const orig=b.textContent;b.disabled=true;b.textContent=t3("Göndərilir…","Sending…","Отправка…");
+  const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});
+  if(error){b.disabled=false;b.textContent=orig;msg.className="note lmsg-warn";msg.textContent=/rate|seconds/i.test(error.message)?t3("Bir az gözləyin, sonra yenidən cəhd edin.","Please wait a bit and try again.","Подождите немного и попробуйте снова."):t3("Xəta: ","Error: ","Ошибка: ")+error.message;return}
+  msg.className="note lmsg-ok";msg.innerHTML=`<b>✓ ${t3("Məktub göndərildi","Email sent","Письмо отправлено")}</b><br>`+esc(t3(em+" ünvanına parolu yeniləmək üçün link göndərdik. Məktubu açın və linkə basın (Gmail tətbiqindədirsə, linki Chrome-da açın). Yalnız ən son məktubdakı link işləyir. 1–2 dəqiqəyə gəlməsə, Spam qovluğuna baxın.","We sent a password reset link to "+em+". Open the email and tap the link (in the Gmail app, open it in Chrome). Only the newest email's link works. Not there in 1–2 minutes? Check Spam.","Мы отправили ссылку для сброса пароля на "+em+". Откройте письмо и нажмите ссылку (в приложении Gmail откройте её в Chrome). Работает только ссылка из последнего письма. Нет через 1–2 минуты? Проверьте «Спам»."));
+  toast(t3("Məktub göndərildi","Email sent","Письмо отправлено"));
+  let n=60;b.dataset.wait=1;const tick=()=>{if(!document.body.contains(b))return;if(--n<=0){delete b.dataset.wait;b.disabled=false;b.textContent=t3("Məktubu yenidən göndər","Send the email again","Отправить письмо ещё раз");return}b.textContent=t3("Yenidən göndərmək üçün "+n+" san.","Resend in "+n+"s","Повторно через "+n+" с");setTimeout(tick,1000)};tick();return}
  if(g("#goBook")||g("#goLogin")){S.mode="login";render();window.scrollTo(0,0);return}
  if(g("#goCo")){try{localStorage.setItem("arrivo_wantco","1")}catch(e){}S.mode="login";render();window.scrollTo(0,0);toast(t3("Əvvəlcə daxil olun və ya hesab yaradın, sonra şirkət qeydiyyatı açılacaq","Sign in or create an account first, then company sign-up opens","Сначала войдите или создайте аккаунт, затем откроется регистрация компании"));return}
  if(g("[data-democo]")){try{localStorage.setItem("arrivo_wantco","1");sessionStorage.setItem("arrivo_openlogin","1")}catch(e){}location.replace(location.pathname+location.search);return}
@@ -991,7 +998,7 @@ $("#main").addEventListener("submit",async e=>{
  if(f.id==="fNewPass"){if(o.p1!==o.p2){$("#lmsg").textContent=t3("Parollar eyni deyil.","Passwords do not match.","Пароли не совпадают.");return}
   const bt=f.querySelector("button");bt.disabled=true;const {error}=await sb.auth.updateUser({password:o.p1});bt.disabled=false;
   if(error){$("#lmsg").textContent=t3("Xəta: ","Error: ","Ошибка: ")+error.message;return}
-  recovering=false;history.replaceState(null,"",location.pathname);toast(t3("Parol yeniləndi","Password updated","Пароль обновлён"));S.mode="loading";render();boot();return}
+  recovering=false;try{sessionStorage.removeItem("arrivo_recover")}catch(e){}history.replaceState(null,"",location.pathname);toast(t3("Parol yeniləndi","Password updated","Пароль обновлён"));S.mode="loading";render();boot();return}
  if(f.id==="fReq"){const bt=f.querySelector("button");bt.disabled=true;
   const {data:rid,error}=await sb.rpc("create_request",{p:{type:o.type,date:o.date,sched:o.sched,flight:o.flight,city:o.city,address:o.address,dest:o.dest||"",hours:+o.hours||null,pax:+o.pax||1,bags:+o.bags||0,name:o.name,phone:o.phone,note:o.note,lang:o.lang||"az",company:S.co?S.co.slug:""}});
   bt.disabled=false;if(error){toast(error.message);return}
@@ -1797,7 +1804,7 @@ async function boot(){
   queue(p.table)}).subscribe();
  setInterval(()=>queue("transfers"),5*60000);
 }
-window.addEventListener("hashchange",()=>{if(!/access_token|error_description|type=recovery/.test(location.hash))location.reload()});
+window.addEventListener("hashchange",e=>{if(/access_token|error_description|type=recovery/.test(location.hash)||/access_token|error_description|type=recovery/.test(e.oldURL||""))return;location.reload()});
 if(sb)sb.auth.onAuthStateChange((ev,ses)=>{if(ev==="SIGNED_OUT")location.reload();if(ev==="PASSWORD_RECOVERY"&&!recovering){recovering=true;S.email=ses?.user?.email||S.email;S.mode="reset";render()}});
 /* ===== Açıq ana səhifə (giriş etməmiş qonaq üçün) ===== */
 function homeView(){
