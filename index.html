@@ -1708,18 +1708,23 @@ function tkStop(silent){if(!TALK)return;const c=TALK;clearTimeout(c.rt);clearInt
  if(!silent)tkSend({type:"end"});TALK=null;document.getElementById("talk")?.remove();if(!CH)document.body.classList.remove("chat-on")}
 function tkLive(){if(!TALK)return;tkRing(false);clearTimeout(TALK.rt);TALK.state="live";TALK.t0=Date.now();tkDraw();tkMicStart()}
 /* Mikrofon: əllər sərbəst. Səs gəlir → yazırıq, susanda → serverdə tanınır (ElevenLabs Scribe) */
-async function tkMicStart(){const c=TALK;if(!c||c.stream||c.demo)return true;
+/* iPhone: mikrofon açıq olanda səs qulaqlığa gedir; oxudanda "playback" rejiminə keçirik ki, dinamikdən çıxsın */
+function aSess(t){try{if(navigator.audioSession)navigator.audioSession.type=t}catch(e){}}
+async function tkMicStart(){const c=TALK;if(!c||c.stream||c.demo)return true;aSess("play-and-record");
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){c.err=tkU("Bu brauzer səs yazmağı dəstəkləmir. Chrome və ya Safari ilə açın.","This browser can't record audio. Open in Chrome or Safari.","Этот браузер не записывает звук. Откройте в Chrome или Safari.");tkDraw(true);return false}
- try{c.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+ try{c.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:true,autoGainControl:true}})}
  catch(e){c.err=tkU("Mikrofona icazə yoxdur. Ünvan sətrindəki 🔒 → İcazələr → Mikrofon → İcazə ver, sonra səhifəni yeniləyin.","Microphone is blocked. Tap 🔒 in the address bar → Permissions → Microphone → Allow, then reload.","Микрофон заблокирован. Нажмите 🔒 → Разрешения → Микрофон → Разрешить и обновите страницу.");tkDraw(true);return false}
  if(TALK!==c){c.stream.getTracks().forEach(t=>t.stop());return false}
- const ac=audioCtx();if(ac){const src=ac.createMediaStreamSource(c.stream),an=ac.createAnalyser();an.fftSize=1024;src.connect(an);c.an=an;c.buf=new Float32Array(an.fftSize);
+ c.stream.getTracks().forEach(t=>{t.onended=()=>tkMicLost(c)});
+ let ac=null;try{ac=new (window.AudioContext||window.webkitAudioContext)();c.mac=ac;if(ac.state!=="running")ac.resume().catch(()=>{})}catch(e){}if(ac){const src=ac.createMediaStreamSource(c.stream),an=ac.createAnalyser();an.fftSize=1024;src.connect(an);c.an=an;c.buf=new Float32Array(an.fftSize);
   /* Səsi daim kiçik buferə yazırıq ki, cümlənin əvvəli itməsin */
   const sp=ac.createScriptProcessor(4096,1,1),mute=ac.createGain();mute.gain.value=0;src.connect(sp);sp.connect(mute);mute.connect(ac.destination);c.sp=sp;c.sr=ac.sampleRate;c.pre=[];c.preLen=0;
   sp.onaudioprocess=ev=>{const d=new Float32Array(ev.inputBuffer.getChannelData(0));if(c.recording){c.seg.push(d)}else{c.pre.push(d);c.preLen+=d.length;while(c.pre.length&&c.preLen-c.pre[0].length>c.sr*.6){c.preLen-=c.pre[0].length;c.pre.shift()}}}}
  c.floor=.01;c.loudN=0;c.vad=setInterval(()=>tkVad(c),60);c.err="";tkDraw(true);return true}
-function tkMicStop(c){clearInterval(c.vad);c.an=null;c.recording=false;c.rec=null;c.seg=[];try{c.sp&&(c.sp.onaudioprocess=null,c.sp.disconnect())}catch(e){}try{c.stream&&c.stream.getTracks().forEach(t=>t.stop())}catch(e){}c.stream=null;c.rec=null}
+function tkMicStop(c){clearInterval(c.vad);c.an=null;c.recording=false;c.rec=null;c.seg=[];try{c.sp&&(c.sp.onaudioprocess=null,c.sp.disconnect())}catch(e){}try{c.stream&&c.stream.getTracks().forEach(t=>t.stop())}catch(e){}c.stream=null;c.rec=null;try{c.mac&&c.mac.close()}catch(e){}c.mac=null;aSess("playback")}
+function tkMicLost(c){if(TALK!==c||c.state!=="live"||c.speaking||c.muted||!c.stream)return;tkMicStop(c);setTimeout(async()=>{if(TALK!==c||c.speaking||c.muted)return;const ok=await tkMicStart();if(!ok||!c.stream){c.err=tkU("Mikrofon dayandı — dairəyə toxunun","Microphone stopped — tap the circle","Микрофон остановился — нажмите на круг");tkDraw(true)}},400)}
 function tkVad(c){if(TALK!==c||c.state!=="live"||!c.an){return}
+ if(c.stream&&c.stream.getAudioTracks().some(t=>t.readyState==="ended")){tkMicLost(c);return}
  c.an.getFloatTimeDomainData(c.buf);let sum=0;for(const v of c.buf)sum+=v*v;const rms=Math.sqrt(sum/c.buf.length),now=Date.now();
  const dot=$("#tkLvl");if(dot)dot.style.setProperty("--lvl",Math.min(1,rms*12).toFixed(2));
  const blocked=c.muted||c.speaking||now<(c.quietUntil||0);
@@ -1740,13 +1745,13 @@ async function sttText(blob,lang,code){const ext=/wav/.test(blob.type)?"wav":/mp
  let tok=CONFIG.SUPABASE_ANON_KEY;if(!code){try{const {data:{session}}=await sb.auth.getSession();if(session)tok=session.access_token}catch(e){}}
  const r=await fetch(CONFIG.SUPABASE_URL+"/functions/v1/stt",{method:"POST",headers:{Authorization:"Bearer "+tok,apikey:CONFIG.SUPABASE_ANON_KEY},body:fd});const j=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,text:j.text||""}}
 /* Çat üçün bir dəfəlik səs yazma: basırsan → danışırsan → susanda (və ya yenə basanda) dayanır */
-async function recOnce(st){const s={stop:false};st.ctl=s;
- const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
- const ac=audioCtx(),src=ac.createMediaStreamSource(stream),sp=ac.createScriptProcessor(4096,1,1),mute=ac.createGain();mute.gain.value=0;src.connect(sp);sp.connect(mute);mute.connect(ac.destination);
+async function recOnce(st){const s={stop:false};st.ctl=s;aSess("play-and-record");
+ const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:true,autoGainControl:true}});
+ const ac=new (window.AudioContext||window.webkitAudioContext)();try{await ac.resume()}catch(e){}const src=ac.createMediaStreamSource(stream),sp=ac.createScriptProcessor(4096,1,1),mute=ac.createGain();mute.gain.value=0;src.connect(sp);sp.connect(mute);mute.connect(ac.destination);
  const parts=[],t0=Date.now();let spoke=false,last=t0,floor=.01;
  return await new Promise(res=>{sp.onaudioprocess=ev=>{const d=new Float32Array(ev.inputBuffer.getChannelData(0));parts.push(d);let q=0;for(const v of d)q+=v*v;const rms=Math.sqrt(q/d.length),now=Date.now();st.level&&st.level(rms);
    if(!spoke&&rms<floor*2.5)floor=Math.max(.004,floor*.95+rms*.05);if(rms>Math.max(.014,floor*2.6)){spoke=true;last=now}
-   if(s.stop||(spoke&&now-last>1500)||now-t0>30000||(!spoke&&now-t0>8000)){sp.onaudioprocess=null;try{sp.disconnect();src.disconnect()}catch(e){}stream.getTracks().forEach(t=>t.stop());res(spoke&&!s.cancel?tkWav(parts,ac.sampleRate):null)}}})}
+   if(s.stop||(spoke&&now-last>1500)||now-t0>30000||(!spoke&&now-t0>8000)){sp.onaudioprocess=null;try{sp.disconnect();src.disconnect()}catch(e){}stream.getTracks().forEach(t=>t.stop());const sr=ac.sampleRate;try{ac.close()}catch(e){}aSess("playback");res(spoke&&!s.cancel?tkWav(parts,sr):null)}}})}
 async function tkUpload(c,blob){c.pending=(c.pending||0)+1;tkDraw(true);
  try{const ext=/wav/.test(blob.type)?"wav":/mp4/.test(blob.type)?"m4a":/ogg/.test(blob.type)?"ogg":"webm",fd=new FormData();fd.append("file",blob,"speech."+ext);fd.append("lang",c.lang);if(c.side==="g")fd.append("code",c.code);
   let tok=CONFIG.SUPABASE_ANON_KEY;if(c.side==="d"){try{const {data:{session}}=await sb.auth.getSession();if(session)tok=session.access_token}catch(e){}}
@@ -1774,7 +1779,7 @@ async function tkOn(code,p){
 /* Mikrofon açıq olanda telefon səsi qulaq dinamikinə (çox zəif) ötürür. Ona görə tərcüməni oxuyanda mikrofonu buraxırıq, sonra yenidən açırıq. */
 function tkPlay(c,text){c.speaking=true;c.playQ=(c.playQ||0)+1;tkMicStop(c);tkDraw(true);
  let fin=false;const done=()=>{if(fin)return;fin=true;if(TALK!==c)return;if(--c.playQ>0)return;c.speaking=false;c.quietUntil=Date.now()+400;tkDraw(true);if(c.state==="live"&&!c.muted)tkMicStart()};
- setTimeout(done,Math.max(6000,String(text).length*140)+4000);setTimeout(()=>tkSay(text,c.lang,done),150)}
+ setTimeout(done,Math.max(6000,String(text).length*140)+4000);setTimeout(()=>{aSess("playback");tkSay(text,c.lang,done)},450)}
 function tkWho(code,p){
  if(trackCode&&code===trackCode)return {code,side:"g",ui:tlang(),name:trackData&&trackData.driver?String(trackData.driver).split(" ")[0]:"Arrivo"};
  const t=(S.transfers||[]).find(x=>x.code===code);if(t)return {code,side:"d",ui:"az",name:t.name,tid:t.id};return null}
@@ -1797,14 +1802,14 @@ function tkDraw(listOnly){const el=$("#talk");if(!el||!TALK)return;const c=TALK;
    :`<button type="button" class="tk-b" id="tkChat">${tkU("Mesaj yaz","Send a message","Написать")}</button><button type="button" class="tk-b no" id="tkClose">${tkU("Bağla","Close","Закрыть")}</button>`}</div></div>`;
  const L=$("#tkList");if(L)L.scrollTop=L.scrollHeight}
 function tkHint(){return `<p class="ch-empty">${tkU("Adi telefon kimi danışın. Hər cümlədən sonra bir an susun: sözləriniz tərcümə olunub qarşı tərəfə onun dilində səslə çatacaq.","Talk like a normal call. Pause briefly after each sentence: your words are translated and spoken to the other person in their language.","Говорите как обычно. После каждой фразы делайте короткую паузу: ваши слова переведут и озвучат собеседнику на его языке.")}</p>`}
-function tkClick(e){const b=e.target.closest("button");if(!b||!TALK)return;const c=TALK;
+function tkClick(e){const b=e.target.closest("button,#tkLvl");if(!b||!TALK)return;const c=TALK;
  if(b.id==="tkYes"){audioCtx();try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}catch(x){}tkSend({type:"accept"});tkLive();return}
  if(b.id==="tkNo"&&c.state==="ringing"){tkSend({type:"decline"});tkStop(true);return}
  if(b.id==="tkEnd"||b.id==="tkNo"){tkStop(false);return}
  if(b.id==="tkClose"){tkStop(true);return}
  if(b.id==="tkChat"){const o={...c};tkStop(true);o.side==="g"?openChat({side:"g",code:o.code,ui:o.ui,title:o.name}):o.tid&&openChat({side:"d",id:o.tid,ui:"az",title:o.name});return}
  if(b.dataset.tksay){const l=c.lines.find(x=>String(x.id)===b.dataset.tksay);if(l&&l.tr)tkPlay(c,l.tr);return}
- if(b.id==="tkMic"){c.muted=!c.muted;if(c.muted)tkMicStop(c);else if(!c.stream&&!c.speaking)tkMicStart();tkDraw(true);return}}
+ if(b.id==="tkLvl"){if(!c.muted&&!c.speaking&&!c.stream){c.err="";tkMicStart()}return}if(b.id==="tkMic"){c.muted=!c.muted;if(c.muted)tkMicStop(c);else if(!c.stream&&!c.speaking)tkMicStart();tkDraw(true);return}}
 /* Sürücü bu günün aktiv transferlərinə qulaq asır ki, qonaq zəng edəndə eşitsin */
 function tkWatch(){if(!(me&&me.role==="driver"))return;const td=todayStr();for(const t of S.transfers||[])if(t.code&&t.driverId===me.driver_id&&t.date===td&&!["done","cancelled","noshow"].includes(t.status))tkChan(t.code)}
 /* Sürücü: oxunmamış mesajlar */
