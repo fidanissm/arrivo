@@ -168,6 +168,19 @@ textarea{min-height:70px;resize:vertical}
 .dbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
 .job.hero .btn.sec{background:#ffffff14;border-color:#ffffff26;color:#fff}
 .job.small{display:flex;align-items:center;gap:12px;cursor:pointer;padding:12px 14px}
+.dplan{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;box-shadow:var(--sh);margin:4px 0 12px}
+.dplan h3{margin:0 0 2px;font-size:18px}.dplan .dp-sum{font-size:13px;color:var(--mut);margin:0 0 12px}
+.dp-map{height:220px;border-radius:16px;overflow:hidden;margin:0 0 12px;background:var(--card2);z-index:0}
+.dp-l{list-style:none;margin:0;padding:0}
+.dp-i{display:grid;grid-template-columns:30px 1fr;gap:10px;padding:10px 0}
+.dp-n{width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--card);display:grid;place-items:center;font-weight:800;font-size:13px}
+.dp-i.done .dp-n{background:var(--green)}.dp-i.done .dp-b{opacity:.6}
+.dp-t{font-size:15px}.dp-r{font-size:14px;margin-top:2px}.dp-m{font-size:13px;color:var(--mut);margin-top:2px}
+.dp-go{display:inline-block;margin-top:6px;font-size:13px;font-weight:700;color:var(--blue);text-decoration:none}
+.dp-gap{margin:0 0 0 40px;padding:4px 10px;border-left:2px dashed var(--line);font-size:12.5px;color:var(--mut)}
+.dp-gap.warn{color:var(--amber);border-color:var(--amber)}.dp-gap.bad{color:var(--red);border-color:var(--red);font-weight:700}
+.dp-all{display:block;text-align:center;margin-top:10px;text-decoration:none}
+.dpin{background:none;border:0}.dpin span{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#ff5a36;color:#fff;font:800 12px system-ui;border:2px solid #fff;box-sizing:border-box;box-shadow:0 2px 6px #0004}
 .job.small>div{flex:1}
 .sign{position:fixed;inset:0;background:#fff;color:#111;z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
 .sign.on{display:flex}
@@ -695,6 +708,7 @@ function render(){
  keep.forEach(s=>{const f=m.querySelector(s.k);if(!f)return;s.v.forEach(([n,v])=>{if(f.elements[n])f.elements[n].value=v});const d=f.closest("details");if(d&&s.open!=null)d.open=s.open});
  const mk=S.market?S.market.filter(x=>x.state==="open"&&(!x.my_offer||x.my_offer.status==="withdrawn")).length:0;$("#mktN").textContent=mk||"";
  if(hadQ){const q=$("#q");if(q){q.focus();q.setSelectionRange(qPos,qPos)}}
+ if(S.role==="driver")planMap();else if(dpMap){dpMap.remove();dpMap=null}
  const tl=m.querySelector(".tl");if(tl&&S.date===todayStr()&&tl.scrollWidth>tl.clientWidth)tl.scrollLeft=nowMin()/1440*tl.scrollWidth-tl.clientWidth/2;
 }
 function timeline(list,isToday){
@@ -767,8 +781,57 @@ function driver(){
  <h2 style="margin:4px 0 4px;font-size:22px">Salam, ${esc(d.name.split(" ")[0])}!</h2>
  <p class="note">${esc(dayLabel(S.date))}: ${list.length} transfer${v?" · "+esc(v.model)+" ":""}${v?plate(v.plate):""}</p>
  ${next?job(next):`<div class="empty">${list.length?"Bütün işlər tamamlanıb. Əla!":"Bu gün sizə transfer təyin olunmayıb."}</div>`}
+ ${list.length>1?dayPlan(list):""}
  ${rest.map(small).join("")}`;
 }
+/* Reys gecikəndə, tez enəndə və ya ləğv olunanda koordinatora və həmin sürücüyə xəbər */
+function flightAlert(o,n){if(!me)return;const drv=n.driver_id!==undefined?n.driver_id:o.driverId;
+ if(!(me.role==="coordinator"||(me.role==="driver"&&drv&&drv===me.driver_id)))return;
+ if(["done","cancelled","noshow"].includes(n.status||o.status))return;
+ const nm=String(n.name||o.name||"").split(" ")[0],fl=n.flight||o.flight||"";
+ if(n.flight_cancelled===true&&!o.flightCancelled){notify("Reys ləğv edildi: "+fl,nm+" · "+nice(o.date),"fc-"+o.id);return}
+ if(o.type!=="arr"||!("est" in n)||!n.est||n.est===o.est)return;
+ const a=toMin(o.est||o.sched),b=toMin(n.est);if(a==null||b==null)return;let d=b-a;if(d>720)d-=1440;if(d<-720)d+=1440;if(Math.abs(d)<10)return;
+ const c=calc({type:"arr",sched:o.sched,est:n.est});
+ notify(`Reys ${fl} ${c.delay>=5?"gecikir: +"+c.delay+" dəq":c.delay<=-5?(-c.delay)+" dəq tez enir":"vaxtında enir"}`,`${nm} · eniş ${n.est} · yola çıx ${hm(c.leave)}`,"fe-"+o.id)}
+/* ===== Sürücünün gün planı ===== */
+const APQ="Heydar Aliyev International Airport, Baku";
+const JOBDUR={arr:70,dep:45,city:45};
+function jobEnd(t){const c=calc(t);return c.pick==null?null:c.pick+(t.type==="hour"?(+t.hours||1)*60:JOBDUR[t.type]||45)}
+const stopsOf=t=>t.type==="arr"?[APQ,t.address]:t.type==="dep"?[t.address,APQ]:[t.address,t.dest||""];
+const plc=x=>x===APQ?"Hava limanı":x||"—";
+const navUrl=q=>"https://www.google.com/maps/dir/?api=1&travelmode=driving&destination="+encodeURIComponent(q);
+const durTx=m=>{const h=Math.floor(m/60),mm=m%60;return ((h?h+" saat ":"")+(mm?mm+" dəq":"")).trim()||"0 dəq"};
+function dayPlan(list){
+ const L=list.filter(t=>t.status!=="noshow");if(L.length<1)return "";
+ const open=L.filter(t=>t.status!=="done"),first=calc(L[0]),lastEnd=jobEnd(L[L.length-1]),pax=L.reduce((a,t)=>a+(+t.pax||1),0);
+ const rows=L.map((t,i)=>{const c=calc(t),end=jobEnd(t),nx=L[i+1],gap=nx&&end!=null&&calc(nx).leave!=null?calc(nx).leave-end:null,[a,b]=stopsOf(t),done=t.status==="done";
+  return `<li class="dp-i ${done?"done":""}"><span class="dp-n">${done?"✓":i+1}</span><div class="dp-b"><div class="dp-t"><b>${hm(c.leave)}</b> yola çıx · <b>${hm(c.pick)}</b> ${c.arr?"eniş":"götürmə"}</div>
+   <div class="dp-r">${esc(short(plc(a),30))} → ${esc(short(plc(b),30))}</div><div class="dp-m">${esc(t.name)} · ${esc(t.pax||1)} nəfər${c.air&&t.flight?" · "+esc(t.flight):""}${c.arr&&c.delay>=5?" · gecikmə +"+c.delay+" dəq":""} · təxminən ${hm(end)}-də bitir</div>
+   ${done||!a?"":`<a class="dp-go" href="${esc(navUrl(a))}" target="_blank" rel="noopener">Naviqasiya: ${esc(short(plc(a),24))}</a>`}</div></li>
+   ${gap!=null?`<li class="dp-gap ${gap<0?"bad":gap<20?"warn":""}">${gap<0?"Vaxt çatmır: növbəti işlə "+(-gap)+" dəq üst-üstə düşür":gap<20?"Növbəti işə qədər cəmi "+gap+" dəq":"Fasilə: "+durTx(gap)}</li>`:""}`}).join("");
+ const pts=open.flatMap(stopsOf).filter(Boolean).filter((x,i,A)=>x!==A[i-1]).slice(0,10);
+ const all=pts.length>1?"https://www.google.com/maps/dir/?api=1&travelmode=driving&destination="+encodeURIComponent(pts[pts.length-1])+"&waypoints="+encodeURIComponent(pts.slice(0,-1).join("|")):"";
+ return `<section class="dplan"><h3>Gün planı</h3><p class="dp-sum">${L.length} iş · ilk çıxış ${hm(first.leave)} · təxminən ${hm(lastEnd)}-də bitir · ${pax} sərnişin</p>
+  ${window.L?`<div class="dp-map" id="dpmap" aria-label="Bugünkü ünvanlar xəritədə"></div>`:""}<ol class="dp-l">${rows}</ol>
+  ${all?`<a class="btn sec dp-all" href="${esc(all)}" target="_blank" rel="noopener">Bütün marşrutu Google Maps-də aç</a>`:""}</section>`}
+let GEO={};try{GEO=JSON.parse(localStorage.getItem("arrivo_geo")||"{}")}catch(e){}
+let geoBusy=Promise.resolve();
+function geocode(q){q=String(q||"").trim();if(!q)return Promise.resolve(null);if(q===APQ)return Promise.resolve(GYD);if(q in GEO)return Promise.resolve(GEO[q]);
+ geoBusy=geoBusy.then(async()=>{if(q in GEO)return;try{const r=await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=az&accept-language=az&q="+encodeURIComponent(q));const j=await r.json();GEO[q]=j&&j[0]?[+j[0].lat,+j[0].lon]:null;try{localStorage.setItem("arrivo_geo",JSON.stringify(GEO))}catch(e){}}catch(e){}await new Promise(x=>setTimeout(x,1100))});
+ return geoBusy.then(()=>GEO[q]??null)}
+let dpMap=null,dpKey="";
+async function planMap(){const el=$("#dpmap");if(!el||!window.L){if(dpMap){dpMap.remove();dpMap=null}return}
+ const list=dayList().filter(t=>t.driverId===S.driverId&&!["cancelled","noshow","done"].includes(t.status));
+ if(dpMap&&dpMap.getContainer()!==el){dpMap.remove();dpMap=null}
+ if(!dpMap){dpMap=L.map(el,{zoomControl:false,scrollWheelZoom:false,attributionControl:true}).setView(GYD,10);tiles().addTo(dpMap);dpKey=""}
+ const key=list.map(t=>t.id+stopsOf(t).join()).join("|");if(key===dpKey)return;dpKey=key;
+ dpMap.eachLayer(l=>{if(!(l instanceof L.TileLayer))dpMap.removeLayer(l)});
+ const pts=[];let n=0;
+ for(const t of list){n++;for(const q of stopsOf(t)){const ll=await geocode(q);if(!dpMap||dpKey!==key)return;if(!ll)continue;pts.push(ll);
+   L.marker(ll,{icon:q===APQ?apIcon():L.divIcon({className:"dpin",html:`<span>${n}</span>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(dpMap).bindTooltip(esc(t.name)+" · "+esc(plc(q)))}}
+ if(pts.length>1){L.polyline(pts,{color:"#ff5a36",weight:3,opacity:.7,dashArray:"6 6"}).addTo(dpMap);dpMap.fitBounds(L.latLngBounds(pts).pad(.15),{maxZoom:14})}else if(pts.length)dpMap.setView(pts[0],13);
+ setTimeout(()=>dpMap&&dpMap.invalidateSize(),0)}
 function fleet(){
  const busy=id=>dayList().filter(t=>(t.driverId===id||t.vehicleId===id)&&!["done","cancelled","noshow"].includes(t.status)).length;
  const ld=n=>`<span class="load ${n?"busy":""}">${n?n+" iş":"boş"}</span>`;
@@ -965,6 +1028,7 @@ $("#main").addEventListener("click",async e=>{
   $("#rateBox").innerHTML=`<h4>${TL[tlang()].thx}</h4><p class="star" style="font-size:22px;margin:4px 0 0">${"★".repeat(rateN)}${"☆".repeat(5-rateN)}</p>`;return}
  if(b=g("[data-rm]")){const [y,mo]=S.rMonth.split("-").map(Number),d=new Date(Date.UTC(y,mo-1+(+b.dataset.rm),1));S.rMonth=d.toISOString().slice(0,7);render();await loadReport();render();return}
  if(g("#csv")){exportCSV();return}
+ if(g("#xlsx")){exportXLSX();return}
  if(b=g("[data-merge]")){if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Təsdiqlə";return}b.disabled=true;
   const G=grpSuggest(dayList()).find(x=>x.k===b.dataset.merge);if(!G||!G.veh){toast("Qrup tapılmadı");render();return}
   let ok=true;for(const t of G.a){if(t.vehicleId===G.veh.id&&(!G.drv||t.driverId===G.drv))continue;ok=await save("transfers",{...t,vehicleId:G.veh.id,driverId:G.drv||t.driverId})&&ok}
@@ -1443,6 +1507,7 @@ function report(){
  const drv=S.drivers.map(d=>{const x=L.filter(t=>t.driverId===d.id),dn=x.filter(t=>t.status==="done"),rr=(S.ratings||[]).filter(r=>r.driver_id===d.id&&String(r.created_at).slice(0,7)===S.rMonth);
   return {d,n:x.length,dn:dn.length,rev:dn.reduce((s,t)=>s+(+t.price||0),0),r:rr.length?(rr.reduce((s,r)=>s+r.stars,0)/rr.length).toFixed(1):""}}).filter(x=>x.n).sort((p,q)=>q.n-p.n);
  const noDrv=L.filter(t=>!t.driverId&&!["cancelled"].includes(t.status)).length;
+ const cus=custRows(L),cusTop=cus.slice(0,15);
  const kpi=(l,v,s)=>`<div class="kpi"><span>${l}</span><b>${v}</b>${s?`<small>${s}</small>`:""}</div>`;
  return `<section class="hero"><p class="hi">Hesabat</p><div class="mnav"><button class="btn sec" data-rm="-1" aria-label="Əvvəlki ay">‹</button><h1 style="margin:0">${MONTHS[mo-1]} ${y}</h1><button class="btn sec" data-rm="1" aria-label="Növbəti ay">›</button></div></section>
  <div class="kpis">${kpi("Transferlər",L.length,`${arr} qarşılama · ${L.length-arr} yola salma`)}${kpi("Tamamlanıb",done.length,L.length?Math.round(done.length/L.length*100)+"%":"")}
@@ -1453,9 +1518,49 @@ function report(){
  ${drv.length?`<div style="overflow-x:auto"><table class="rtab"><thead><tr><th>Sürücü</th><th class="n">Transfer</th><th class="n">Bitib</th><th class="n">Gəlir</th><th class="n">Reytinq</th></tr></thead><tbody>
  ${drv.map(x=>`<tr><td>${esc(x.d.name)}</td><td class="n">${x.n}</td><td class="n">${x.dn}</td><td class="n">${money(x.rev)}</td><td class="n">${x.r?`<span class="star">★ ${x.r}</span>`:"—"}</td></tr>`).join("")}</tbody></table></div>`:`<p class="note">Bu ay sürücüyə təyin olunmuş transfer yoxdur.</p>`}
  ${noDrv?`<p class="note">${noDrv} transferə sürücü təyin olunmayıb.</p>`:""}</section>
- <div class="rq-acts" style="margin-top:14px"><button class="btn" id="csv" ${L.length?"":"disabled"}>⬇ Excel-ə yüklə (CSV)</button></div>
- <p class="note">Gəlir yalnız tamamlanmış və qiyməti yazılmış transferlərdən hesablanır. Qiyməti transferi açıb "Qiymət" xanasına yazmaq olar.</p>`;
+ <section class="box rbox" style="margin-top:12px"><h3>Müştərilər <span class="load">${cus.length}</span></h3>
+ ${cus.length?`<div style="overflow-x:auto"><table class="rtab"><thead><tr><th>Müştəri</th><th>Telefon</th><th class="n">Transfer</th><th class="n">Bitib</th><th class="n">Gəlir</th><th class="n">Son</th></tr></thead><tbody>
+ ${cusTop.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.phone||"—")}</td><td class="n">${x.n}</td><td class="n">${x.dn}</td><td class="n">${money(x.rev)}</td><td class="n">${esc(nice(x.last))}</td></tr>`).join("")}</tbody></table></div>${cus.length>cusTop.length?`<p class="note" style="margin-top:8px">Burada ən çox transferi olan ${cusTop.length} müştəri göstərilir. Hamısı Excel faylındadır.</p>`:""}`:`<p class="note">Bu ay müştəri yoxdur.</p>`}</section>
+ <div class="rq-acts" style="margin-top:14px"><button class="btn" id="xlsx" ${L.length?"":"disabled"}>⬇ Excel faylı yüklə</button><button class="btn sec" id="csv" ${L.length?"":"disabled"}>CSV</button></div>
+ <p class="note">Gəlir yalnız tamamlanmış və qiyməti yazılmış transferlərdən hesablanır. Qiyməti transferi açıb "Qiymət" xanasına yazmaq olar. Excel faylında 3 vərəq var: transferlər, sürücülər və müştərilər.</p>`;
 }
+function custRows(L){const M=new Map();
+ for(const t of L){const ph=String(t.phone||"").replace(/\D/g,"").slice(-9),k=ph||String(t.name||"").trim().toLowerCase();if(!k)continue;
+  let x=M.get(k);if(!x){x={name:t.name,phone:t.phone||"",n:0,dn:0,lost:0,rev:0,last:t.date};M.set(k,x)}
+  x.n++;if(t.status==="done"){x.dn++;x.rev+=+t.price||0}if(["cancelled","noshow"].includes(t.status))x.lost++;if(t.date>x.last){x.last=t.date;x.name=t.name}}
+ return [...M.values()].sort((a,b)=>b.n-a.n||b.rev-a.rev)}
+/* Kitabxanasız kiçik .xlsx yazıcısı (sıxılmamış zip) */
+const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(b){let c=-1;for(let i=0;i<b.length;i++)c=CRCT[(c^b[i])&255]^(c>>>8);return (c^-1)>>>0}
+function zipBlob(files,type){const enc=new TextEncoder(),parts=[],cd=[];let off=0;
+ for(const f of files){const nm=enc.encode(f.name),d=typeof f.data==="string"?enc.encode(f.data):f.data,crc=crc32(d);
+  const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(12,0x21,true);h.setUint32(14,crc,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nm.length,true);
+  parts.push(new Uint8Array(h.buffer),nm,d);
+  const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(14,0x21,true);c.setUint32(16,crc,true);c.setUint32(20,d.length,true);c.setUint32(24,d.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+  cd.push(new Uint8Array(c.buffer),nm);off+=30+nm.length+d.length}
+ const cdl=cd.reduce((a,x)=>a+x.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cdl,true);e.setUint32(16,off,true);
+ return new Blob([...parts,...cd,new Uint8Array(e.buffer)],{type})}
+function xlsxBlob(sheets){
+ const X=v=>String(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+ const col=i=>{let s="";i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s};
+ const NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',RNS='xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"',HD='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+ const ws=sh=>`${HD}<worksheet ${NS}><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${sh.widths?`<cols>${sh.widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols>`:""}<sheetData>${sh.rows.map((r,ri)=>`<row r="${ri+1}">${r.map((v,ci)=>{const ref=col(ci)+(ri+1),st=ri===0?' s="1"':sh.money&&sh.money.includes(ci)?' s="2"':"";if(v==null||v==="")return "";if(typeof v==="number"&&isFinite(v))return `<c r="${ref}"${st}><v>${v}</v></c>`;return `<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${X(v)}</t></is></c>`}).join("")}</row>`).join("")}</sheetData></worksheet>`;
+ const files=[
+  {name:"[Content_Types].xml",data:`${HD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`},
+  {name:"_rels/.rels",data:`${HD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+  {name:"xl/workbook.xml",data:`${HD}<workbook ${NS} ${RNS}><sheets>${sheets.map((s,i)=>`<sheet name="${X(s.name.slice(0,31))}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets></workbook>`},
+  {name:"xl/_rels/workbook.xml.rels",data:`${HD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
+  {name:"xl/styles.xml",data:`${HD}<styleSheet ${NS}><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`},
+  ...sheets.map((s,i)=>({name:`xl/worksheets/sheet${i+1}.xml`,data:ws(s)}))];
+ return zipBlob(files,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}
+function exportXLSX(){const L=S.rData||[],num=v=>v==null||v===""?"":+v;
+ const tr={name:"Transferlər",widths:[11,7,14,22,16,10,12,28,7,7,18,22,12,12,30],money:[13],rows:[["Tarix","Vaxt","Növ","Müştəri","Telefon","Reys","Şəhər","Ünvan","Nəfər","Baqaj","Sürücü","Maşın","Status","Qiymət (AZN)","Qeyd"],
+  ...L.map(t=>{const v=S.vehicles.find(x=>x.id===t.vehicleId);return [t.date,t.sched,TYA[t.type]||t.type,t.name,t.phone,t.flight,t.city,t.address,num(t.pax),num(t.bags),dName(t.driverId),v?`${v.model} ${v.plate}`:"",ST[t.status]||t.status,num(t.price),t.note]})]};
+ const dr={name:"Sürücülər",widths:[24,11,11,11,14,10],money:[4],rows:[["Sürücü","Transfer","Bitib","Ləğv / gəlmədi","Gəlir (AZN)","Reytinq"],
+  ...S.drivers.map(d=>{const x=L.filter(t=>t.driverId===d.id),dn=x.filter(t=>t.status==="done"),rr=(S.ratings||[]).filter(r=>r.driver_id===d.id&&String(r.created_at).slice(0,7)===S.rMonth);
+   return [d.name,x.length,dn.length,x.filter(t=>["cancelled","noshow"].includes(t.status)).length,dn.reduce((a,t)=>a+(+t.price||0),0),rr.length?+(rr.reduce((a,r)=>a+r.stars,0)/rr.length).toFixed(1):""]}).filter(r=>r[1])]};
+ const cu={name:"Müştərilər",widths:[24,16,11,11,14,14,12],money:[5],rows:[["Müştəri","Telefon","Transfer","Bitib","Ləğv / gəlmədi","Gəlir (AZN)","Son transfer"],...custRows(L).map(x=>[x.name,x.phone,x.n,x.dn,x.lost,x.rev,x.last])]};
+ const a=document.createElement("a");a.href=URL.createObjectURL(xlsxBlob([tr,dr,cu]));a.download=`arrivo-hesabat-${S.rMonth}.xlsx`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 function exportCSV(){
  const q=v=>{v=v==null?"":String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
  const head=["Tarix","Vaxt","Növ","Müştəri","Telefon","Reys","Şəhər","Ünvan","Nəfər","Baqaj","Sürücü","Maşın","Status","Qiymət (AZN)","Qeyd"];
@@ -1889,7 +1994,7 @@ async function boot(){
    if(me.role==="coordinator"&&p.eventType==="INSERT"&&n.request_id){notify("Müştəri təklifinizi seçdi!",`${n.name} · ${nice(n.date)} ${n.sched}`,"won-"+n.id);loadMarket()}
    if(me.role==="driver"&&n.driver_id&&n.driver_id===me.driver_id&&!S.transfers.some(t=>t.id===n.id&&t.driverId===n.driver_id))notify("Sizə yeni transfer təyin olundu",`${n.name} · ${nice(n.date)} ${n.sched}`,"job-"+n.id)}
   if(p.table==="transfers"&&p.eventType==="UPDATE"&&n.id){const o=S.transfers.find(t=>t.id===n.id);
-   if(o){const f=fromRow("transfers",n),K={status:"status",driver_id:"driverId",vehicle_id:"vehicleId",est:"est",sched:"sched",date:"date",name:"name",address:"address",flight_status:"flightStatus",flight_cancelled:"flightCancelled",note:"note",phone:"phone",pax:"pax",bags:"bags",flight:"flight"},same=Object.entries(K).every(([rk,k])=>!(rk in n)||JSON.stringify(f[k])===JSON.stringify(o[k]));
+   if(o){try{flightAlert(o,n)}catch(e){}const f=fromRow("transfers",n),K={status:"status",driver_id:"driverId",vehicle_id:"vehicleId",est:"est",sched:"sched",date:"date",name:"name",address:"address",flight_status:"flightStatus",flight_cancelled:"flightCancelled",note:"note",phone:"phone",pax:"pax",bags:"bags",flight:"flight"},same=Object.entries(K).every(([rk,k])=>!(rk in n)||JSON.stringify(f[k])===JSON.stringify(o[k]));
     if(same){Object.assign(o,{lat:f.lat,lng:f.lng,locAt:f.locAt});updateLive();if(sel&&sel.id===o.id)Object.assign(sel,{lat:f.lat,lng:f.lng,locAt:f.locAt});return}}}
   queue(p.table)}).subscribe();
  setInterval(()=>queue("transfers"),5*60000);
